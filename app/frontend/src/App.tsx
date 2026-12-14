@@ -376,7 +376,9 @@ function SettingsPage({ state, setState, copy, onToast }: { state: AppState; set
       return;
     }
     setError("");
-    setState((current) => ({ ...current, settings: form }));
+    const settings = form.aiProvider === 'codex' && !form.codexModel && codex.status?.defaultModel
+      ? {...form, codexModel: codex.status.defaultModel} : form;
+    setState((current) => ({ ...current, settings }));
     onToast(copy.saved);
   }
 
@@ -402,7 +404,8 @@ function SettingsPage({ state, setState, copy, onToast }: { state: AppState; set
               copy={copy} onChange={value => setForm({ ...form, openAiModel: value })} />
           </div>
         ) : form.aiProvider === 'codex' ? (
-          <CodexSettings status={codex.status} copy={copy} refresh={codex.refresh}/>
+          <CodexSettings status={codex.status} copy={copy} refresh={codex.refresh}
+            model={form.codexModel ?? ''} onChange={codexModel => setForm({...form, codexModel})}/>
         ) : (
           <div className="grid gap-5 sm:grid-cols-2">
             <label className="block"><span className="mb-2 block text-sm font-medium">Agnes API Key</span>
@@ -412,10 +415,10 @@ function SettingsPage({ state, setState, copy, onToast }: { state: AppState; set
               copy={copy} onChange={value => setForm({ ...form, agnesModel: value })} />
           </div>
         )}
-        <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-sky-600 dark:text-sky-400">
+        {form.aiProvider !== 'codex' && <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-sky-600 dark:text-sky-400">
           <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">OpenAI — {copy.apiKeyLinks}</a>
           <a href="https://platform.agnes-ai.com/" target="_blank" rel="noopener noreferrer">Agnes — {copy.apiKeyLinks}</a>
-        </div>
+        </div>}
       </section>
 
       <section className="space-y-5 border-t border-zinc-200 pt-7 dark:border-zinc-800">

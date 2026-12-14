@@ -168,7 +168,7 @@ class AiClient:
     def test_connection(self, settings: dict[str, Any]) -> None:
         """Test the selected inference path without sending any LINE data."""
         if settings.get("ai_provider") == "codex":
-            if self.codex.test().get("ready") is not True:
+            if self.codex.test(model=settings.get("codex_model", "")).get("ready") is not True:
                 raise CodexError("codex_invalid_result")
             return
         base_url, key, model = self._provider(settings)
@@ -191,9 +191,10 @@ class AiClient:
         except Exception as exc:
             raise AiError("api_failed") from exc
 
-    def _codex_result(self, messages, response_type):
+    def _codex_result(self, messages, response_type, settings):
         try:
-            result = self.codex.decide(messages=messages, schema=response_type.model_json_schema())
+            result = self.codex.decide(messages=messages, schema=response_type.model_json_schema(),
+                                       model=settings.get('codex_model', ''))
             log_event(logging.getLogger('sweety.ai'), 'ai_raw_response',
                       purpose='codex_' + response_type.__name__, content=json.dumps(result, ensure_ascii=False))
             return response_type.model_validate(result)
@@ -236,7 +237,7 @@ class AiClient:
         last_error: AiError | None = None
         for attempt in range(2):
             try:
-                decision = self._codex_result(messages, ReplyDecision) if is_codex else self._request_decision(
+                decision = self._codex_result(messages, ReplyDecision, settings) if is_codex else self._request_decision(
                     base_url,
                     key,
                     model,
@@ -263,7 +264,7 @@ class AiClient:
                 return self._codex_result([
                     {'role': 'system', 'content': PERSONA_CLASSIFIER_PROMPT},
                     {'role': 'user', 'content': json.dumps({'persona': text}, ensure_ascii=False)},
-                ], PersonaClassification).allowed
+                ], PersonaClassification, settings).allowed
             except Exception as exc:
                 raise PersonaReviewUnavailable() from exc
         base_url, key, model = self._provider(settings)

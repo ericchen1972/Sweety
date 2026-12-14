@@ -197,8 +197,9 @@ class CodexService:
                 return dict(self.cached_status, loginPending=self.login_rpc is not None, loginError=self.login_error)
         try:
             with self.session(timeout=15) as rpc:
+                models, default = self._models(rpc)
                 result = {'available': True, 'ready': True, 'status': 'codex_ready',
-                          'planType': rpc.account.get('planType')}
+                          'planType': rpc.account.get('planType'), 'models': models, 'defaultModel': default}
         except CodexError as exc:
             result = {'available': True, 'ready': False, 'status': str(exc)}
         with self.lock:
@@ -253,23 +254,47 @@ class CodexService:
         for rpc in sessions:
             rpc.close()
 
-    def decide(self, *, messages, schema, timeout=None):
+    @staticmethod
+    def _models(rpc, *, images=False):
+        """Read visible model slugs in provider order, including later pages."""
+        models, seen, cursors = [], set(), set()
+        default = None
+        params = {'limit': 100, 'includeHidden': False}
+        while True:
+            page = rpc.request('model/list', params)
+            for entry in page.get('data') or []:
+                if not isinstance(entry, dict) or entry.get('hidden'):
+                    continue
+                name = entry.get('model')
+                if not isinstance(name, str) or not name.strip() or len(name) > 256:
+                    continue
+                modalities = entry.get('inputModalities', ['text', 'image'])
+                if not isinstance(modalities, list) or 'text' not in modalities or (images and 'image' not in modalities):
+                    continue
+                if name not in seen:
+                    models.append(name)
+                    seen.add(name)
+                if not default and entry.get('isDefault'):
+                    default = name
+            cursor = page.get('nextCursor')
+            if not cursor:
+                break
+            if not isinstance(cursor, str) or cursor in cursors:
+                raise CodexError('codex_model_unavailable')
+            cursors.add(cursor)
+            params = dict(params, cursor=cursor)
+        if not models:
+            raise CodexError('codex_model_unavailable')
+        return models, default or models[0]
+
+    def decide(self, *, messages, schema, timeout=None, model=''):
         with self.session(timeout=timeout) as rpc:
-            models, cursor, seen = [], None, set()
-            while True:
-                page = rpc.request('model/list', {'limit': 100, 'includeHidden': False, **({'cursor': cursor} if cursor else {})})
-                models += [m for m in page.get('data', []) if not m.get('hidden')]
-                cursor = page.get('nextCursor')
-                if not cursor:
-                    break
-                if cursor in seen:
-                    raise CodexError('codex_model_unavailable')
-                seen.add(cursor)
             images = [part['image_url']['url'] for m in messages if isinstance(m['content'], list)
                       for part in m['content'] if part.get('type') == 'image_url']
-            eligible = [m for m in models if not images or 'image' in (m.get('inputModalities') or [])]
-            model = next((m for m in eligible if m.get('isDefault')), next(iter(eligible), None))
-            if not model:
+            models, default = self._models(rpc, images=bool(images))
+            # Legacy settings have no pinned model. Never substitute for an explicit choice.
+            model = model or default
+            if model not in models:
                 raise CodexError('codex_model_unavailable')
             config = rpc.request('config/read', {'includeLayers': True})
             overrides = {'web_search': 'disabled'}
@@ -287,12 +312,12 @@ class CodexService:
                     content = [p if p.get('type') == 'text' else {'type': 'attached_image'} for p in content]
                 transcript.append({'role': message['role'], 'content': content})
             with tempfile.TemporaryDirectory(prefix='inference-', dir=self.work_root) as cwd:
-                thread = rpc.request('thread/start', {'cwd': cwd, 'ephemeral': True,
+                thread = rpc.request('thread/start', {'cwd': cwd, 'ephemeral': True, 'model': model,
                     'approvalPolicy': 'never', 'sandbox': 'read-only', 'config': overrides,
                     'developerInstructions': instructions + '\n只分析提供的對話資料並輸出指定 JSON。不可使用工具、操作 App 或建立檔案。'})['thread']['id']
                 inputs = [{'type': 'text', 'text': json.dumps({'conversation': transcript}, ensure_ascii=False)}]
                 inputs += [{'type': 'image', 'url': url} for url in images]
-                turn = rpc.request('turn/start', {'threadId': thread, 'model': model['model'],
+                turn = rpc.request('turn/start', {'threadId': thread, 'model': model,
                     'input': inputs, 'outputSchema': strict_schema(schema)})['turn']['id']
                 output = None
                 while True:
@@ -317,10 +342,10 @@ class CodexService:
                             raise CodexError('codex_invalid_result')
                         return value
 
-    def test(self):
+    def test(self, model=''):
         result = self.decide(messages=[{'role': 'system', 'content': 'Return {"ok":true}.'},
             {'role': 'user', 'content': 'Connection test only.'}],
-            timeout=min(self.timeout, 30),
+            model=model, timeout=min(self.timeout, 30),
             schema={'type': 'object', 'properties': {'ok': {'type': 'boolean'}}, 'required': ['ok'], 'additionalProperties': False})
         if result.get('ok') is not True:
             raise CodexError('codex_invalid_result')

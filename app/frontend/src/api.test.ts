@@ -58,3 +58,11 @@ it('requests the website model list without a key', async () => {
   expect(fetcher).toHaveBeenCalledWith('/api/ai/models?provider=sweety', expect.anything());
   expect(fetcher.mock.calls[0][1]).not.toHaveProperty('body');
 });
+
+it('passes only the selected local model to the ChatGPT test', async () => {
+  const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ready:true})));
+  await createApiClient(fetcher).codexTest('chosen');
+  expect(fetcher).toHaveBeenCalledWith('/api/codex/test', expect.objectContaining({
+    method: 'POST', body: JSON.stringify({model: 'chosen'}),
+  }));
+});

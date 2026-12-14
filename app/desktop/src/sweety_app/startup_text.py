@@ -28,6 +28,8 @@ _TEXT = {
     'live': ('官網模型清單已更新，也可手動輸入。', 'Models loaded from Sweety. You can also type a name.', 'Sweety の一覧を取得しました。手動入力もできます。'),
     'cached': ('官網暫時無法連線，顯示上次取得的清單。', 'Website unavailable. Showing the last saved list.', '接続できないため前回のリストを表示しています。'),
     'codex_hint': ('使用這台電腦的 ChatGPT 帳號，無需 API Key。', 'Use your ChatGPT account on this computer without an API key.', 'この端末の ChatGPT アカウントを使用します。API Key は不要です。'),
+    'model_default': ('預設', 'Default', '既定'),
+    'codex_model_changed': ('原模型已無法使用，請確認新模型再測試。', 'Previous model unavailable. Confirm a new one and test again.', '以前のモデルが使えません。新しいモデルを確認して再テストしてください。'),
     'codex_ready': ('已偵測到 ChatGPT 帳號', 'ChatGPT account detected', 'ChatGPT アカウントを検出しました'),
     'codex_login_required': ('已偵測到 Codex，請先登入 ChatGPT。', 'Codex detected. Sign in to ChatGPT.', 'Codex を検出しました。ChatGPT にログインしてください。'),
     'codex_not_installed': ('未偵測到 ChatGPT 或 Codex，請使用 API Key。', 'ChatGPT / Codex not detected. Use an API key.', 'ChatGPT / Codex が見つかりません。API Key を使用してください。'),
@@ -72,7 +74,15 @@ def chatgpt_message(flow):
     if flow.codex_status.get('loginPending'):
         return 'codex_pending'
     if flow.codex_status.get('ready'):
-        return 'codex_ready'
+        return 'codex_ready' if flow.codex_models else 'codex_model_unavailable'
+    if flow.codex_status.get('status') == 'codex_model_unavailable':
+        return 'codex_model_unavailable'
     if flow.codex_status.get('status') == 'codex_login_required':
         return 'codex_login_required'
     return 'codex_failed'
+
+
+def codex_model_labels(flow, copy):
+    default = flow.codex_status['defaultModel']
+    return [f"{model} ({copy['model_default']})" if model == default else model
+            for model in flow.codex_models]

@@ -8,6 +8,7 @@ export const defaultState: AppState = {
   settings: {
     userNames: "",
     aiProvider: "sweety",
+    codexModel: "",
     agnesApiKey: "",
     agnesModel: "agnes-3.0-flash",
     openAiApiKey: "",

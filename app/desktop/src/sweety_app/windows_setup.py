@@ -3,7 +3,7 @@ import base64
 
 from .config import LOGO_PATH
 from .model_choices import ModelLookup
-from .startup_text import chatgpt_message, line_message, startup_copy
+from .startup_text import chatgpt_message, codex_model_labels, line_message, startup_copy
 
 
 class WindowsStartup:
@@ -66,7 +66,7 @@ class WindowsStartup:
         self.root.geometry('520x536')
         self.root.title('Sweety  ·  ' + self.c['setup'])
         first = flow.page == 'line'
-        self.key = self.model = None
+        self.key = self.model = self.codex_picker = None
         self._label(self.host, 'Sweety', 23, bold=True, pad=12)
         steps = self.tk.Frame(self.host, bg=self.host['bg'])
         steps.pack(fill='x', padx=28)
@@ -120,10 +120,23 @@ class WindowsStartup:
                 command=lambda provider=key: self._select(provider)).pack(side='left')
         if flow.provider == 'codex':
             self._label(self.card, c['codex_hint'], 14, pad=12)
-            self._label(self.card, c[chatgpt_message(flow)], 16, bold=True, pad=12)
-            if not flow.codex_status.get('ready'):
-                self.ttk.Button(self.card, text=c['sign_in'], command=flow.login_chatgpt,
-                    state='disabled' if flow.busy or flow.codex_status.get('loginPending') else 'normal').pack()
+            info = chatgpt_message(flow)
+            self._label(self.card, c[info], 16, bold=True, pad=12)
+            if flow.codex_models:
+                form = self.tk.Frame(self.card, bg='white')
+                form.pack(pady=12)
+                self.tk.Label(form, text=c['model'], bg='white', fg='#1c263d').pack(side='left', padx=8)
+                self.codex_picker = self.ttk.Combobox(form, width=27, height=8,
+                    state='disabled' if flow.busy else 'readonly', values=codex_model_labels(flow, c))
+                self.codex_picker.current(flow.codex_models.index(flow.codex_model))
+                self.codex_picker.bind('<<ComboboxSelected>>', self._codex_changed)
+                self.codex_picker.pack(side='left')
+                self.ttk.Button(form, text=c['models_refresh'], command=flow.refresh_codex,
+                    state='disabled' if flow.busy else 'normal').pack(side='left', padx=6)
+            else:
+                if info != 'codex_model_unavailable':
+                    self.ttk.Button(self.card, text=c['sign_in'], command=flow.login_chatgpt,
+                        state='disabled' if flow.busy or flow.codex_status.get('loginPending') else 'normal').pack()
                 self.ttk.Button(self.card, text=c['refresh'], command=flow.refresh_codex,
                     state='disabled' if flow.busy else 'normal').pack(pady=5)
         else:
@@ -170,7 +183,13 @@ class WindowsStartup:
         self.model_hint.configure(text=self.c[result['status']])
         self.reload_button.configure(state='normal' if result['status'] != 'loading' else 'disabled')
 
+    def _codex_changed(self, event):
+        self._remember()
+        self.render(self.flow)
+
     def _remember(self):
+        if self.codex_picker is not None:
+            self.flow.choose_codex_model(self.flow.codex_models[self.codex_picker.current()])
         if self.key is not None:
             self.flow.inputs[self.flow.provider] = (self.key.get(), self.model.get())
 

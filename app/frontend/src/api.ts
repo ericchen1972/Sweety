@@ -43,7 +43,9 @@ export function createApiClient(fetcher: Fetcher = globalThis.fetch.bind(globalT
       request<ModelList>('/api/ai/models?provider=' + provider, {signal}),
     codexStatus: (refresh=false) => request<import('./CodexSettings').CodexStatus>(`/api/codex/status${refresh ? '?refresh=true' : ''}`),
     codexLogin: () => request<{authUrl: string}>('/api/codex/login', {method:'POST'}),
-    codexTest: () => request<{ready: boolean; status: string}>('/api/codex/test', {method:'POST'}),
+    codexTest: (model: string) => request<{ready: boolean; status: string}>('/api/codex/test', {
+      method:'POST', body: JSON.stringify({model}),
+    }),
     lineStatus: () => request<import("./LineConnection").LineStatus>("/api/line/status"),
     lineLogin: () => request("/api/line/login", {method:"POST"}),
     lineLogout: () => request("/api/line/logout", {method:"POST"}),

@@ -37,6 +37,9 @@ class MonitorController:
                 status = self.ai.codex.status(refresh=True)
                 if not status.get('ready'):
                     self._set_status('codex_not_ready', status.get('status', 'codex_unavailable')); return False
+                if settings.get('codex_model') and settings['codex_model'] not in status.get('models', []):
+                    self._set_status('codex_not_ready', 'codex_model_unavailable')
+                    return False
             else:
                 key_field = 'openai_api_key' if settings.get('ai_provider') == 'openai' else 'agnes_api_key'
                 if not str(settings.get(key_field, '')).strip():

@@ -10,7 +10,7 @@ from .catalog import BASE_PERSONAS, DEFAULT_SYSTEM_PROMPT_TEMPLATE
 from .config import DEFAULT_OPENAI_MODEL
 
 
-CURRENT_SCHEMA_VERSION = 13
+CURRENT_SCHEMA_VERSION = 14
 
 
 SCHEMA = """
@@ -262,7 +262,8 @@ class Database:
             settings_columns = {row["name"] for row in connection.execute("PRAGMA table_info(settings)")}
             if "user_names" not in settings_columns:
                 connection.execute("ALTER TABLE settings ADD COLUMN user_names TEXT NOT NULL DEFAULT ''")
-            for name, definition in (("agnes_api_key", "TEXT NOT NULL DEFAULT ''"),
+            for name, definition in (("codex_model", "TEXT NOT NULL DEFAULT ''"),
+                                     ("agnes_api_key", "TEXT NOT NULL DEFAULT ''"),
                                      ("agnes_model", "TEXT NOT NULL DEFAULT 'agnes-3.0-flash'")):
                 if name not in settings_columns:
                     connection.execute(f"ALTER TABLE settings ADD COLUMN {name} {definition}")

@@ -53,7 +53,8 @@ def test_codex_reply_keeps_persona_history_and_images_without_api_client():
     result = ai.generate_reply(target={'persona_id': 'unknown', 'persona_source': 'base'},
         incoming_messages=[{'id': 'new', 'text': '看看', 'images': ['data:image/png;base64,aGVsbG8=']}],
         history=[{'role': 'assistant', 'content': '之前的話'}], total_messages=2,
-        settings={'ai_provider': 'codex'})
+        settings={'ai_provider': 'codex', 'codex_model': 'chosen'})
+    assert codex.calls[0]['model'] == 'chosen'
     assert result.msg_reply == '好可愛'
     messages = codex.calls[0]['messages']
     assert messages[2] == {'role': 'assistant', 'content': '之前的話'}
@@ -63,7 +64,8 @@ def test_codex_reply_keeps_persona_history_and_images_without_api_client():
 
 def test_codex_persona_review_uses_same_provider():
     codex = FakeCodex({'allowed': True})
-    AiClient(codex_service=codex).validate_persona('慢熟的會計助理', {'ai_provider': 'codex'})
+    AiClient(codex_service=codex).validate_persona('慢熟的會計助理', {'ai_provider': 'codex', 'codex_model': 'chosen'})
+    assert codex.calls[0]['model'] == 'chosen'
     assert len(codex.calls) == 1
     assert 'persona' in codex.calls[0]['messages'][1]['content']
 
@@ -220,3 +222,75 @@ def test_cancel_wakeup_is_not_reported_as_disconnect():
     rpc.events = Wakeup()
     with pytest.raises(CodexError, match='codex_cancelled'):
         rpc.receive()
+
+
+def test_local_models_paginate_skip_hidden_and_use_the_actual_model_field(tmp_path):
+    from sweety_app.codex import CodexService
+    process = ScriptedProcess([
+        reply(1, {}), reply(2, {'account': {'type': 'chatgpt', 'email': 'private'}}),
+        reply(3, {'data': [{'model': 'hidden', 'hidden': True, 'isDefault': True},
+                           {'model': 'first'}, {'model': ''}, {'id': 'bad'}], 'nextCursor': 'next'}),
+        reply(4, {'data': [{'model': 'first'}, {'id': 'display', 'model': 'second', 'isDefault': True}]}),
+    ])
+    service = CodexService(executable=lambda: '/codex', process_factory=lambda *a, **kw: process, work_root=tmp_path)
+    status = service.status()
+    assert status['models'] == ['first', 'second']
+    assert status['defaultModel'] == 'second'
+    assert 'private' not in str(status)
+    events = [json.loads(line) for line in process.stdin.getvalue().splitlines()]
+    assert events[-1]['params']['cursor'] == 'next'
+    assert events[-1]['params']['includeHidden'] is False
+    assert not any(e['method'] == 'turn/start' for e in events)
+
+
+@pytest.mark.parametrize('choice', ['other', 'gone', 'secret'])
+def test_selected_model_reaches_probe_or_fails_without_substitution(tmp_path, choice):
+    from sweety_app.codex import CodexError, CodexService
+    process = ScriptedProcess([
+        reply(1, {}), reply(2, {'account': {'type': 'chatgpt'}}),
+        reply(3, {'data': [{'model': 'default', 'isDefault': True}, {'model': 'other'},
+                           {'model': 'secret', 'hidden': True}]}),
+        reply(4, {}), reply(5, {'thread': {'id': 't'}}), reply(6, {'turn': {'id': 'u'}}),
+        {'method': 'item/completed', 'params': {'threadId': 't', 'turnId': 'u',
+            'item': {'type': 'agentMessage', 'text': '{"ok":true}'}}},
+        {'method': 'turn/completed', 'params': {'threadId': 't', 'turn': {'id': 'u', 'status': 'completed'}}},
+    ])
+    service = CodexService(executable=lambda: '/codex', process_factory=lambda *a, **kw: process, work_root=tmp_path)
+    if choice == 'other':
+        assert service.test(model=choice)['ready']
+        events = [json.loads(line) for line in process.stdin.getvalue().splitlines()]
+        assert next(e['params']['model'] for e in events if e['method'] == 'turn/start') == choice
+    else:
+        with pytest.raises(CodexError, match='codex_model_unavailable'):
+            service.test(model=choice)
+        assert 'thread/start' not in process.stdin.getvalue()
+
+
+def test_dashboard_tests_draft_and_preserves_saved_choice_on_legacy_writes(tmp_path):
+    class Service:
+        def test(self, model):
+            assert model == 'draft'
+            return {'ready': True}
+    client = TestClient(create_app(Database(tmp_path / 'api.db'), codex_service=Service()),
+                        base_url='http://127.0.0.1:8891')
+    state = client.get('/api/state').json()
+    state['settings'].update(aiProvider='codex', codexModel='saved')
+    assert client.put('/api/state', json=state).json()['settings']['codexModel'] == 'saved'
+    assert client.post('/api/codex/test', json={'model': 'draft'}).json()['ready']
+    del state['settings']['codexModel']
+    assert client.put('/api/settings', json=state['settings']).json()['codexModel'] == 'saved'
+    assert client.put('/api/state', json=state).json()['settings']['codexModel'] == 'saved'
+
+
+def test_image_never_switches_away_from_an_explicit_text_only_model(tmp_path):
+    from sweety_app.codex import CodexError, CodexService
+    process = ScriptedProcess([
+        reply(1, {}), reply(2, {'account': {'type': 'chatgpt'}}),
+        reply(3, {'data': [{'model': 'vision', 'inputModalities': ['image', 'text']},
+                           {'model': 'text-only', 'inputModalities': ['text']}]}),
+    ])
+    service = CodexService(executable=lambda: '/codex', process_factory=lambda *a, **kw: process, work_root=tmp_path)
+    with pytest.raises(CodexError, match='codex_model_unavailable'):
+        service.decide(model='text-only', schema={}, messages=[{'role': 'user', 'content': [
+            {'type': 'image_url', 'image_url': {'url': 'data:image/png;base64,aGVsbG8='}}]}])
+    assert 'thread/start' not in process.stdin.getvalue()

@@ -32,6 +32,7 @@ def target_payload(name: str = "LINE 完整名稱", reply_enabled: bool = True) 
 def test_default_settings_are_created(repo):
     assert repo.get_settings() == {
         "ai_provider": "sweety",
+        "codex_model": "",
         "user_names": "",
         "agnes_api_key": "",
         "agnes_model": "agnes-3.0-flash",

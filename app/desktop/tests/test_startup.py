@@ -23,8 +23,11 @@ def setup(tmp_path):
     db.migrate()
     repo = Repository(db)
     line = LineService(repo, LineStore(repo))
-    codex = SimpleNamespace(executable=lambda: '/codex', status=lambda **kw: {'ready': True},
-                            test=lambda: {'ready': True})
+    codex = SimpleNamespace(
+        executable=lambda: '/codex',
+        status=lambda **kw: {'ready': True, 'models': ['other', 'recommended'], 'defaultModel': 'recommended'},
+        test=lambda model='': {'ready': True},
+    )
     ai = AiClient(codex_service=codex, client_factory=lambda **kw: pytest.fail('unexpected API call'))
     return StartupFlow(repo, line, ai)
 
@@ -47,7 +50,7 @@ def settle(flow):
 def test_first_open_requires_line_and_live_ai_response(setup):
     flow = setup
     calls = []
-    flow.ai.codex.test = lambda: calls.append('test') or {'ready': True}
+    flow.ai.codex.test = lambda model='': calls.append(model) or {'ready': True}
     flow.start()
     assert settle(flow) == 'line'
     for state in ['disconnected', 'connecting', 'qr', 'pin', 'expired', 'error']:
@@ -65,7 +68,8 @@ def test_first_open_requires_line_and_live_ai_response(setup):
     assert calls == []
     flow.advance()
     assert settle(flow) == 'ready'
-    assert calls == ['test']
+    assert calls == ['recommended']
+    assert flow.repo.get_settings()['codex_model'] == 'recommended'
     assert flow.repo.get_settings()['ai_provider'] == 'codex'
 
 
@@ -78,7 +82,7 @@ def test_splash_waits_for_restore_and_rechecks_saved_selection(setup):
         connect(flow.line)
     flow.line.restore = restore
     calls = []
-    flow.ai.codex.test = lambda: calls.append('live') or {'ready': True}
+    flow.ai.codex.test = lambda model='': calls.append('live') or {'ready': True}
     flow.start()
     flow.poll()
     assert flow.page == 'splash' and not calls
@@ -91,16 +95,16 @@ def test_failure_reopens_ai_and_retry_cannot_skip_test(setup):
     flow = setup
     flow.repo.update_settings({'ai_provider': 'codex'})
     flow.line.restore = lambda: connect(flow.line)
-    def fail():
+    def fail(model=''):
         raise CodexError('codex_rate_limited')
     flow.ai.codex.test = fail
     flow.start()
     assert settle(flow) == 'ai'
     assert flow.error == 'codex_rate_limited'
-    flow.ai.codex.test = lambda: {'ready': False}
+    flow.ai.codex.test = lambda model='': {'ready': False}
     flow.advance()
     assert settle(flow) == 'ai'
-    flow.ai.codex.test = lambda: {'ready': True}
+    flow.ai.codex.test = lambda model='': {'ready': True}
     flow.advance()
     assert settle(flow) == 'ready'
 
@@ -155,7 +159,7 @@ def test_no_double_submit_or_advancing_after_line_lost(setup):
     assert settle(flow) == 'ai'
     release = Event()
     calls = []
-    def delayed():
+    def delayed(model=''):
         calls.append(1)
         release.wait(2)
         return {'ready': True}
@@ -434,3 +438,104 @@ def test_unconfigured_old_default_only_changes_in_setup_draft(setup, key, old, c
     assert settle(setup) == 'ai'
     assert setup.inputs['openai'] == (key,chosen)
     assert setup.repo.get_settings()['openai_model'] == old
+
+
+def test_chatgpt_selection_is_tested_before_saving_and_restored_on_splash(setup):
+    flow = setup
+    flow.repo.set_setup_pending(True)
+    flow.line.restore = lambda: connect(flow.line)
+    calls = []
+    flow.ai.codex.test = lambda model: calls.append(model) or {'ready': len(calls) > 1}
+    flow.start()
+    assert settle(flow) == 'ai'
+    assert flow.codex_model == 'recommended' and not calls
+    flow.choose_codex_model('other')
+    flow.select('openai')
+    flow.select('codex')
+    assert settle(flow) == 'ai' and flow.codex_model == 'other'
+    flow.advance()
+    assert settle(flow) == 'ai' and flow.error
+    assert calls == ['other'] and flow.codex_model == 'other'
+    assert flow.repo.get_settings()['codex_model'] == '' and flow.repo.setup_pending()
+    flow.advance()
+    assert settle(flow) == 'ready'
+    assert flow.repo.get_settings()['codex_model'] == 'other'
+    again = type(flow)(flow.repo, flow.line, flow.ai)
+    again.start()
+    assert settle(again) == 'ready'
+    assert calls == ['other'] * 3
+
+
+@pytest.mark.parametrize('status', [
+    {'ready': False, 'status': 'codex_login_required'},
+    {'ready': True, 'models': []},
+])
+def test_no_next_without_signed_in_local_models(setup, status):
+    setup.ai.codex.status = lambda **kw: status
+    setup.repo.set_setup_pending(True)
+    setup.line.restore = lambda: connect(setup.line)
+    setup.start()
+    assert settle(setup) == 'ai'
+    assert not setup.can_advance
+    setup.advance()
+    assert not setup.busy and setup.repo.setup_pending()
+
+
+def test_native_chatgpt_picker_passes_selected_id_to_next(setup):
+    flow = setup
+    flow.repo.set_setup_pending(True)
+    flow.line.restore = lambda: connect(flow.line)
+    tested = []
+    flow.ai.codex.test = lambda model: tested.append(model) or {'ready': True}
+    flow.start()
+    assert settle(flow) == 'ai'
+    if sys.platform == 'darwin':
+        from AppKit import NSApplication
+        from sweety_app.macos_setup import StartupWindow
+        NSApplication.sharedApplication()
+        ui = StartupWindow.alloc().initWithLocale_('zh-TW')
+        ui.render(flow)
+        assert ui.codex_picker.indexOfSelectedItem() == 1
+        assert '預設' in ui.codex_picker.titleOfSelectedItem()
+        ui.codex_picker.selectItemAtIndex_(0)
+        ui.nextStep_(None)
+        ui.close()
+    elif sys.platform == 'win32':
+        import tkinter
+        from sweety_app.windows_setup import WindowsStartup
+        root = tkinter.Tk()
+        root.withdraw()
+        try:
+            ui = WindowsStartup(root, 'zh-TW')
+            ui.render(flow)
+            assert ui.codex_picker.current() == 1 and '預設' in ui.codex_picker.get()
+            ui.codex_picker.current(0)
+            ui._next()
+        finally:
+            root.destroy()
+    else:
+        pytest.skip('native UI')
+    assert settle(flow) == 'ready'
+    assert tested == ['other']
+
+
+def test_retired_saved_chatgpt_model_requires_new_confirmation(setup):
+    flow = setup
+    flow.repo.update_settings({'ai_provider': 'codex', 'codex_model': 'retired'})
+    flow.line.restore = lambda: connect(flow.line)
+    calls = []
+    def check(model):
+        calls.append(model)
+        if model == 'retired':
+            raise CodexError('codex_model_unavailable')
+        return {'ready': True}
+    flow.ai.codex.test = check
+    flow.start()
+    assert settle(flow) == 'ai'
+    assert calls == ['retired'] and flow.error == 'codex_model_changed'
+    assert flow.codex_model == 'recommended'
+    assert flow.repo.get_settings()['codex_model'] == 'retired'
+    flow.advance()
+    assert settle(flow) == 'ready'
+    assert calls == ['retired', 'recommended']
+    assert flow.repo.get_settings()['codex_model'] == 'recommended'

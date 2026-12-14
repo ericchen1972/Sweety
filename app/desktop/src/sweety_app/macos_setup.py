@@ -15,7 +15,7 @@ from Foundation import NSData, NSObject
 
 from .config import LOGO_PATH
 from .model_choices import ModelLookup
-from .startup_text import chatgpt_message, line_message, startup_copy
+from .startup_text import chatgpt_message, codex_model_labels, line_message, startup_copy
 
 
 def install_edit_menu(app):
@@ -78,7 +78,7 @@ class StartupWindow(NSObject):
     @objc.python_method
     def _reset(self, w, h):
         self.height = h
-        self.key_input = self.model_input = self.lookup = None
+        self.key_input = self.model_input = self.codex_picker = self.lookup = None
         self.content = NSView.alloc().initWithFrame_(NSMakeRect(0, 0, w, h))
         if tuple(self.window.contentView().frame().size) != (w, h):
             self.window.setContentSize_((w, h))
@@ -231,9 +231,21 @@ class StartupWindow(NSObject):
             info = chatgpt_message(flow)
             self._label(c[info], (43, 266, 434, 52), 16, bold=True,
                         color=NSColor.systemGreenColor() if info == 'codex_ready' else None)
-            if not flow.codex_status.get('ready'):
-                self._button(c['sign_in'], 'authorize:', (90, 328, 174, 36),
-                             not flow.busy and not flow.codex_status.get('loginPending'))
+            if flow.codex_models:
+                self._label(c['model'], (60, 333, 72, 28), 13, bold=True, left=True)
+                self.codex_picker = NSPopUpButton.alloc().initWithFrame_pullsDown_(
+                    self._frame(132, 329, 226, 32), False)
+                self.codex_picker.addItemsWithTitles_(codex_model_labels(flow, c))
+                self.codex_picker.selectItemAtIndex_(flow.codex_models.index(flow.codex_model))
+                self.codex_picker.setEnabled_(not flow.busy)
+                self.codex_picker.setTarget_(self)
+                self.codex_picker.setAction_('codexModel:')
+                self.content.addSubview_(self.codex_picker)
+                self._button(c['models_refresh'], 'refresh:', (360, 325, 109, 36), not flow.busy)
+            else:
+                if info != 'codex_model_unavailable':
+                    self._button(c['sign_in'], 'authorize:', (90, 328, 174, 36),
+                                 not flow.busy and not flow.codex_status.get('loginPending'))
                 self._button(c['refresh'], 'refresh:', (265, 328, 154, 36), not flow.busy)
         else:
             key, model = flow.inputs[flow.provider]
@@ -283,6 +295,8 @@ class StartupWindow(NSObject):
 
     @objc.python_method
     def _remember(self):
+        if self.codex_picker is not None:
+            self.flow.choose_codex_model(self.flow.codex_models[self.codex_picker.indexOfSelectedItem()])
         if self.key_input is not None:
             self.flow.inputs[self.flow.provider] = (str(self.key_input.stringValue()),
                                                     str(self.model_input.stringValue()))
@@ -316,6 +330,11 @@ class StartupWindow(NSObject):
         self.flow.login_chatgpt()
         self.render(self.flow)
 
+    def codexModel_(self, sender):
+        self._remember()
+        self.render(self.flow)
+
     def refresh_(self, sender):
+        self._remember()
         self.flow.refresh_codex()
         self.render(self.flow)

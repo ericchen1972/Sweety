@@ -17,7 +17,7 @@ from .model_choices import PROVIDERS, list_models
 from .about import AboutContentError
 from .persona_safety import PersonaReviewUnavailable, PersonaSafetyError
 from .repositories import ConflictError, NotFoundError, Repository, RepositoryError
-from .schemas import CustomItemPayload, SettingsPayload, TargetPayload
+from .schemas import CodexTestPayload, CustomItemPayload, SettingsPayload, TargetPayload
 from .codex import CodexError, CodexService
 
 
@@ -78,6 +78,7 @@ def _custom_for_api(item: dict[str, Any]) -> dict[str, Any]:
 def _settings_for_api(settings: dict[str, Any]) -> dict[str, Any]:
     return {
         "aiProvider": settings["ai_provider"],
+        "codexModel": settings["codex_model"],
         "historyLimit": settings.get("history_limit", 6),
         "userNames": settings.get("user_names", ""),
         "agnesApiKey": settings.get("agnes_api_key", ""),
@@ -144,8 +145,9 @@ def create_app(
         return codex.login()
 
     @app.post('/api/codex/test')
-    def codex_test():
-        return codex.test()
+    def codex_test(payload: CodexTestPayload | None = None):
+        model = payload.model if payload else repository.get_settings()['codex_model']
+        return codex.test(model=model) if model else codex.test()
 
     def target_for_api(target):
         value = _target_for_api(target)
@@ -265,7 +267,7 @@ def create_app(
         except ValidationError as exc:
             raise RequestValidationError(exc.errors()) from exc
         settings_values = settings.model_dump()
-        for field in ("user_names", "agnes_api_key", "agnes_model", "history_limit"):
+        for field in ("user_names", "codex_model", "agnes_api_key", "agnes_model", "history_limit"):
             if field not in settings.model_fields_set:
                 settings_values.pop(field, None)
         incoming_personas = payload.get("customPersonas", [])
@@ -319,7 +321,7 @@ def create_app(
     @app.put("/api/settings")
     def update_settings(payload: SettingsPayload) -> dict[str, Any]:
         values = payload.model_dump()
-        for field in ("user_names", "agnes_api_key", "agnes_model", "history_limit"):
+        for field in ("user_names", "codex_model", "agnes_api_key", "agnes_model", "history_limit"):
             if field not in payload.model_fields_set:
                 values.pop(field, None)
         return _settings_for_api(repository.update_settings(values))

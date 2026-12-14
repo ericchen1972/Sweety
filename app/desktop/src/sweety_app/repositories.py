@@ -48,7 +48,7 @@ class Repository:
         with self.database.connect() as connection:
             row = connection.execute(
                 """
-                SELECT ai_provider, openai_api_key, openai_model, agnes_api_key, agnes_model,
+                SELECT ai_provider, codex_model, openai_api_key, openai_model, agnes_api_key, agnes_model,
                        check_interval_seconds, reply_delay_min_seconds,
                        reply_delay_max_seconds, user_names, history_limit
                 FROM settings WHERE singleton = 1
@@ -72,7 +72,8 @@ class Repository:
         provider = settings['ai_provider']
         with self.database.connect() as db:
             if provider == 'codex':
-                db.execute("UPDATE settings SET ai_provider='codex' WHERE singleton=1")
+                db.execute("UPDATE settings SET ai_provider='codex', codex_model=? WHERE singleton=1",
+                           (settings['codex_model'],))
             else:
                 prefix = {'openai': 'openai', 'sweety': 'agnes'}[provider]
                 db.execute(f"UPDATE settings SET ai_provider=?, {prefix}_api_key=?, {prefix}_model=? WHERE singleton=1",
@@ -192,13 +193,13 @@ class Repository:
         with self.database.connect() as connection:
             connection.execute(
                 """
-                UPDATE settings SET ai_provider = ?, openai_api_key = ?,
+                UPDATE settings SET ai_provider = ?, codex_model = ?, openai_api_key = ?,
                     openai_model = ?, agnes_api_key = ?, agnes_model = ?, check_interval_seconds = ?,
                     reply_delay_min_seconds = ?, reply_delay_max_seconds = ?, user_names = ?, history_limit = ?
                 WHERE singleton = 1
                 """,
                 (
-                    current["ai_provider"], current["openai_api_key"],
+                    current["ai_provider"], current["codex_model"], current["openai_api_key"],
                     current["openai_model"], str(current["agnes_api_key"]).strip(), current["agnes_model"], current["check_interval_seconds"],
                     current["reply_delay_min_seconds"], current["reply_delay_max_seconds"], str(current["user_names"]).strip(), current["history_limit"],
                 ),

@@ -48,6 +48,7 @@ export interface CustomCatalogItem {
 export interface AppSettings {
   userNames?: string;
   aiProvider: "sweety" | "openai" | "codex";
+  codexModel?: string;
   agnesApiKey?: string;
   agnesModel?: string;
   openAiApiKey: string;

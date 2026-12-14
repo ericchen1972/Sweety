@@ -11,7 +11,12 @@ class ApiModel(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
 
+class CodexTestPayload(ApiModel):
+    model: str = Field(min_length=1, max_length=256)
+
+
 class SettingsPayload(ApiModel):
+    codex_model: str = Field(default="", alias="codexModel", max_length=256)
     history_limit: int = Field(default=6, ge=4, le=30, alias="historyLimit")
     user_names: str = Field(default="", alias="userNames", max_length=500)
     ai_provider: Literal["sweety", "openai", "codex"] = Field(alias="aiProvider")

@@ -29,6 +29,7 @@ class StartupFlow:
         self.api_choice = 'openai'
         self.detected = False
         self.codex_status = {}
+        self.codex_model = None
         self.inputs = {}
         self._results = queue.Queue()
         self._refresh_at = 0
@@ -39,7 +40,18 @@ class StartupFlow:
         if self.busy or self.line_status.get('status') != 'connected':
             return False
         return self.page == 'line' or (self.page == 'ai' and
-            (self.provider in API_FIELDS or self.detected))
+            (self.provider in API_FIELDS or
+             (self.provider == 'codex' and self.detected and self.codex_model in self.codex_models)))
+
+    @property
+    def codex_models(self):
+        return self.codex_status.get('models', []) if self.codex_status.get('ready') else []
+
+    def choose_codex_model(self, model):
+        if self.provider == 'codex' and not self.busy and model in self.codex_models:
+            if self.codex_model != model:
+                self.error = ''
+            self.codex_model = model
 
     def _run(self, operation, action):
         if self.busy or self._closed:
@@ -102,6 +114,8 @@ class StartupFlow:
         self.error = error
         self.detected = bool(self.ai.codex.executable())
         values = self.repo.get_settings()
+        if self.codex_model is None:
+            self.codex_model = values['codex_model']
         for provider, prefix in API_FIELDS.items():
             key, model = values[prefix+'_api_key'], values[prefix+'_model']
             # Only replace the old unconfigured placeholder in the draft.
@@ -168,7 +182,9 @@ class StartupFlow:
                 self._show_ai('api_required')
                 return
             values.update({prefix+'_api_key': key, prefix+'_model': model})
-        elif self.provider != 'codex':
+        elif self.provider == 'codex':
+            values['codex_model'] = self.codex_model
+        else:
             self._show_ai()
             return
         self._candidate = values
@@ -202,6 +218,8 @@ class StartupFlow:
             else:
                 values = self.repo.get_settings()
                 self.provider = values['ai_provider']
+                if self.provider == 'codex':
+                    self.codex_model = values['codex_model']
                 if self.provider in API_FIELDS:
                     prefix = API_FIELDS[self.provider]
                     self.inputs[self.provider] = (values[prefix+'_api_key'].strip(), values[prefix+'_model'].strip())
@@ -214,6 +232,10 @@ class StartupFlow:
             self.error = error
         elif operation == 'status':
             self.codex_status = value or {}
+            if self.codex_models and self.codex_model not in self.codex_models:
+                if self.codex_model:
+                    self.error = 'codex_model_changed'
+                self.codex_model = self.codex_status['defaultModel']
             self._refresh_at = time.monotonic() + 2 if self.codex_status.get('loginPending') else 0
             if error:
                 self.error = error
