@@ -13,6 +13,8 @@ import threading
 import time
 from urllib.parse import urlparse
 
+from .config import APP_VERSION
+
 
 class CodexError(RuntimeError):
     """Only stable error codes leave this boundary; server bodies may contain private data."""
@@ -175,7 +177,7 @@ class CodexService:
         with self.lock:
             self.sessions.add(rpc)
         try:
-            rpc.request('initialize', {'clientInfo': {'name': 'Sweety', 'version': '2.0.2'}})
+            rpc.request('initialize', {'clientInfo': {'name': 'Sweety', 'version': APP_VERSION}})
             rpc.send({'method': 'initialized', 'params': {}})
             if authenticated:
                 account = rpc.request('account/read', {'refreshToken': False}).get('account') or {}

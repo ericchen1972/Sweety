@@ -31,3 +31,7 @@ describe("custom persona copy", () => {
     expect(japanese.updateAvailable).toBe("新しいバージョンをダウンロードできます");
   });
 });
+
+it('explains the ChatGPT desktop allowance in AI settings', () => {
+  expect(getCopy('zh-TW').chatgptAllowance).toBe('如果您有安裝 ChatGPT 桌面版，即可使用 ChatGPT 訂閱或免費額度，無需輸入 API 金鑰。');
+});

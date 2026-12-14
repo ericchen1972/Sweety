@@ -17,8 +17,8 @@ const sitemap = await readFile(new URL('sitemap.xml', webRoot), 'utf8').catch(()
 const llms = await readFile(new URL('llms.txt', webRoot), 'utf8').catch(() => '');
 const moduleUrl = new URL('homepage.js', webRoot);
 const homepage = await import(moduleUrl).catch(() => ({}));
-const expectedWindowsDownload = 'https://sweety.tw/downloads/Sweety-Windows-Setup-2.0.5-ff32dbf78880.exe';
-const expectedMacDownload = 'https://sweety.tw/downloads/Sweety-M1-2.0.5-r2.dmg';
+const expectedWindowsDownload = 'https://sweety.tw/downloads/Sweety-Windows-Setup-2.0.6-3f93b67b8f86.exe';
+const expectedMacDownload = 'https://sweety.tw/downloads/Sweety-M1-2.0.6.dmg';
 
 test('macOS DMG build uses a drag-to-Applications staging folder and verifies the mounted image', () => {
   assert.match(dmgBuildHelper, /codesign --verify --deep --strict .*Sweety\.app/);
@@ -66,16 +66,16 @@ test('homepage deployment remains website-only and never rebuilds the desktop ap
   assert.doesNotMatch(deployHelper, /dist\/Sweety\.app/);
 });
 
-test('production update manifest announces 2.0.5 to legacy and platform-specific clients', () => {
+test('production update manifest announces 2.0.6 to legacy and platform-specific clients', () => {
   assert.deepEqual(updateManifest, {
-    latestVersion: '2.0.5',
+    latestVersion: '2.0.6',
     downloads: {
       windows: expectedWindowsDownload,
       macos: "https://sweety.tw/#download",
     },
     platforms: {
-      windows: { latestVersion: "2.0.5", downloadUrl: expectedWindowsDownload },
-      macos: { latestVersion: "2.0.5", downloadUrl: "https://sweety.tw/#download" },
+      windows: { latestVersion: "2.0.6", downloadUrl: expectedWindowsDownload },
+      macos: { latestVersion: "2.0.6", downloadUrl: "https://sweety.tw/#download" },
     },
   });
   const manifest = deployHelper.match(/\$files\s*=\s*\[([\s\S]*?)\];/)?.[1] ?? '';
@@ -83,7 +83,7 @@ test('production update manifest announces 2.0.5 to legacy and platform-specific
 });
 
 test('machine-readable homepage copy lists both desktop downloads', () => {
-  assert.match(llms, /最新版本：Windows 2\.0\.5；macOS 2\.0\.5/);
+  assert.match(llms, /最新版本：Windows 2\.0\.6；macOS 2\.0\.6/);
   assert.match(llms, /目前下載：Windows、macOS/);
   assert.doesNotMatch(llms, /Windows：稍後提供/);
 });
@@ -275,7 +275,7 @@ test('Chinese copy preserves every supplied block and step verbatim', () => {
   assert.equal(copy['zh-TW'].counter.intro, '目前 Sweety 已經消耗了詐騙總計');
   assert.equal(copy['zh-TW'].download.title, '下載 Sweety');
   assert.equal(copy['zh-TW'].instructions.title, "Sweety 2.0 使用說明");
-  assert.equal(copy['zh-TW'].instructions.intro, "Sweety 2.0 使用 OKLine 登入 LINE，直接接收訊息並依您選擇的人設被動回覆。先設定 AI Key、登入 LINE，再選取監控對象；AI 不會主動聯絡任何人。");
+  assert.equal(copy['zh-TW'].instructions.intro, "Sweety 2.0 使用 OKLine 登入 LINE，直接接收訊息並依您選擇的人設被動回覆。先設定 AI、登入 LINE，再選取監控對象；AI 不會主動聯絡任何人。");
   assert.equal(copy['zh-TW'].instructions.quote, '「你拖延對方越多的時間、代表他們要付出更多的時間與人力成本、而你挽救了更多人免於被騙。」');
   assert.equal(copy['zh-TW'].instructions.openSourceNote, '＊Sweety 是一款完全免費且開源的程式，如果您對以編譯完成的執行檔有安全疑慮，歡迎透過 Git 重新編譯');
   assert.deepEqual(Object.keys(copy['zh-TW'].instructions.guide), [
@@ -291,7 +291,7 @@ test('Chinese copy preserves every supplied block and step verbatim', () => {
   assert.equal(copy['zh-TW'].instructions.guide.customPersonas.title, '自訂人設');
   assert.equal(copy['zh-TW'].notice.title, '注意事項');
   assert.equal(copy['zh-TW'].notice.intro, "2.0 版開始前，請完成以下設定：");
-  assert.deepEqual(copy['zh-TW'].notice.checklist, ["設定 Agnes／OpenAI API Key", "用手機掃碼登入 LINE", "選取對象並勾選回覆"]);
+  assert.deepEqual(copy['zh-TW'].notice.checklist, ["設定 AI（連接 ChatGPT 或填寫所選服務的 API Key）", "用手機掃碼登入 LINE", "選取對象並勾選回覆"]);
 });
 
 test('copy contains no extra hero lead-in or unsupplied Chinese slogans', () => {
@@ -484,7 +484,7 @@ test('download configuration enables Windows and macOS', () => {
   assert.deepEqual(homepage.downloadConfig, {
     windows: expectedWindowsDownload,
     macos: expectedMacDownload,
-    macosIntel: 'https://sweety.tw/downloads/Sweety-Intel-2.0.5-r2.dmg',
+    macosIntel: 'https://sweety.tw/downloads/Sweety-Intel-2.0.6.dmg',
   });
   assert.deepEqual(homepage.getDownloadDecision('macos', 'zh-TW'), {
     enabled: true,
@@ -697,7 +697,7 @@ test('static HTML is a complete default-English document without JavaScript', ()
     'Persona details',
     'Custom personas',
     'Sweety replies only to target messages received while monitoring.',
-    'Configure an Agnes / OpenAI API key',
+    'Set up AI by connecting ChatGPT or entering an API key',
     'Scan the LINE login QR code',
     'Select targets and enable Reply',
   ]) assert.match(html, new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
@@ -852,6 +852,9 @@ test('2.0 guides document OKLine, user keys, history and groups without legacy s
   for (const locale of ['zh-TW','en','ja']) {
     const section=homepage.copy[locale].instructions;
     assert.match(section.intro,/OKLine/);
+    assert.match(section.guide.basicSettings.body,/ChatGPT/);
+    assert.match(section.guide.basicSettings.body,/Codex/);
+    assert.match(section.guide.basicSettings.body,/無需輸入 API Key|No API key is required|APIキーは不要/);
     assert.match(section.guide.basicSettings.body,/Agnes/);
     assert.match(section.guide.basicSettings.body,/OpenAI/);
     assert.match(section.guide.basicSettings.body,/agnes-3.0-flash/);

@@ -55,7 +55,7 @@ function ensureDirectory(FTP\Connection $ftp, string $path): void
 
 $root = dirname(__DIR__, 2);
 $remoteDirectory = '/sweety.tw/downloads';
-$remotePath = '/sweety.tw/downloads/Sweety-Windows-Setup-2.0.5-ff32dbf78880.exe';
+$remotePath = '/sweety.tw/downloads/Sweety-Windows-Setup-2.0.6-3f93b67b8f86.exe';
 $localPath = $root . '/dist/Sweety-Windows-Setup.exe';
 $config = readConfig($root . '/web/sftp-config.json');
 

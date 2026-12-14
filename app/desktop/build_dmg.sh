@@ -23,29 +23,24 @@ hdiutil create \
   "$DMG_PATH"
 hdiutil verify "$DMG_PATH"
 
-MOUNT_DIR="$(mktemp -d "$SWEETY_BUILD_ROOT/sweety-dmg.XXXXXX")"
-ATTACHED=0
+# macOS can reject explicit mountpoints on external build volumes.
+# Read the actual mountpoint from hdiutil, including any name suffix.
+MOUNT_DIR="$(hdiutil attach "$DMG_PATH" -nobrowse -readonly -plist | "$SWEETY_PYTHON" -c '
+import plistlib, sys
+entities = plistlib.loads(sys.stdin.buffer.read())["system-entities"]
+print(next(item["mount-point"] for item in entities if "mount-point" in item))
+')"
 cleanup() {
-  if [[ "$ATTACHED" -eq 1 ]]; then
-    hdiutil detach "$MOUNT_DIR" -quiet >/dev/null 2>&1 || true
-  fi
-  rm -rf "$MOUNT_DIR"
+  hdiutil detach "$MOUNT_DIR" -quiet >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
-
-hdiutil attach "$DMG_PATH" \
-  -mountpoint "$MOUNT_DIR" \
-  -nobrowse \
-  -readonly \
-  -quiet
-ATTACHED=1
 
 [[ -d "$MOUNT_DIR/Sweety.app" ]]
 [[ -L "$MOUNT_DIR/Applications" ]]
 [[ "$(readlink "$MOUNT_DIR/Applications")" == "/Applications" ]]
 
 hdiutil detach "$MOUNT_DIR" -quiet
-ATTACHED=0
+trap - EXIT
 
 shasum -a 256 "$DMG_PATH"
 stat -f %z "$DMG_PATH"

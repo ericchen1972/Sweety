@@ -8,9 +8,9 @@ export function resolveLocale(locales, fallbackLocale) {
 }
 
 export const downloadConfig = Object.freeze({
-  windows: 'https://sweety.tw/downloads/Sweety-Windows-Setup-2.0.5-ff32dbf78880.exe',
-  macos: 'https://sweety.tw/downloads/Sweety-M1-2.0.5-r2.dmg',
-  macosIntel: 'https://sweety.tw/downloads/Sweety-Intel-2.0.5-r2.dmg',
+  windows: 'https://sweety.tw/downloads/Sweety-Windows-Setup-2.0.6-3f93b67b8f86.exe',
+  macos: 'https://sweety.tw/downloads/Sweety-M1-2.0.6.dmg',
+  macosIntel: 'https://sweety.tw/downloads/Sweety-Intel-2.0.6.dmg',
 });
 
 export function parseDownloadTotal(payload) {
@@ -133,7 +133,7 @@ export const copy = {
     download: { title: '下載 Sweety', windows: 'Windows', macOS: 'macOS 12.7+', soon: '稍後提供', actions: { windows: '下載 Windows 版', macos: '下載 Apple Silicon 版', macosIntel: '下載 Intel 版' } },
     instructions: {
       title: "Sweety 2.0 使用說明",
-      intro: "Sweety 2.0 使用 OKLine 登入 LINE，直接接收訊息並依您選擇的人設被動回覆。先設定 AI Key、登入 LINE，再選取監控對象；AI 不會主動聯絡任何人。",
+      intro: "Sweety 2.0 使用 OKLine 登入 LINE，直接接收訊息並依您選擇的人設被動回覆。先設定 AI、登入 LINE，再選取監控對象；AI 不會主動聯絡任何人。",
       quote: '「你拖延對方越多的時間、代表他們要付出更多的時間與人力成本、而你挽救了更多人免於被騙。」',
       openSourceNote: '＊Sweety 是一款完全免費且開源的程式，如果您對以編譯完成的執行檔有安全疑慮，歡迎透過 Git 重新編譯',
       perspective: {
@@ -192,7 +192,7 @@ export const copy = {
       guide: {
         controlPanel: {
           title: '控制面板',
-          body: "按「開啟管理介面」完成 AI 與 LINE 設定，勾選對象，再按「開始」。監控啟動後按鈕變為紅色「停止」，可隨時停止並自行接手；未填所選 AI 的 API Key 時無法開始。",
+          body: "按「開啟管理介面」完成 AI 與 LINE 設定，勾選對象，再按「開始」。監控啟動後按鈕變為紅色「停止」，可隨時停止並自行接手。若選擇 Agnes 或 OpenAI API，請先填寫該服務的 API Key。",
           imageAlt: 'Sweety 控制面板，包含開始、開啟管理介面與結束 App 按鈕',
         },
         dashboard: {
@@ -202,7 +202,7 @@ export const copy = {
         },
         basicSettings: {
           title: '基本設定',
-          body: "選擇 Agnes 或 OpenAI，填寫該服務的 API Key 與 Model；Agnes 預設 agnes-3.0-flash，下方提供兩家的 Key 申請連結。兩家的 Key 與模型分開保存，切換時不會清除。交談歷史預設 6 筆，可設 4–30 筆；每次直接從 LINE 取得上下文，交談內容不存入本機資料庫，也不提供交談匯出；也可設定回覆送出前的等待時間。完成後按「儲存設定」。",
+          body: "如果電腦已安裝 ChatGPT 桌面版，請在基本設定選擇「ChatGPT／Codex」並登入 ChatGPT 帳號。Sweety 可直接連接 ChatGPT，使用你的訂閱方案內含的 Codex 額度，無需輸入 API Key。若選擇 Agnes 或 OpenAI API，請填寫該服務的 API Key 與模型。Agnes 預設 agnes-3.0-flash，下方提供兩家的 Key 申請連結。兩家的 Key 與模型分開保存，切換時不會清除。交談歷史預設 6 筆，可設 4–30 筆；每次直接從 LINE 取得上下文，交談內容不存入本機資料庫，也不提供交談匯出；也可設定回覆送出前的等待時間。完成後按「儲存設定」。",
           imageAlt: "Sweety 2.0 — Agnes API Key, agnes-3.0-flash, conversation history",
         },
         targetList: {
@@ -231,7 +231,7 @@ export const copy = {
     notice: {
       title: '注意事項',
       intro: "2.0 版開始前，請完成以下設定：",
-      checklist: ["設定 Agnes／OpenAI API Key", "用手機掃碼登入 LINE", "選取對象並勾選回覆"],
+      checklist: ["設定 AI（連接 ChatGPT 或填寫所選服務的 API Key）", "用手機掃碼登入 LINE", "選取對象並勾選回覆"],
       connection: "請保持 Sweety 執行、電腦連網且不進入休眠。停止監控期間不接收新訊息，重新開始不會集中補回覆。",
     },
     faq: {
@@ -291,7 +291,7 @@ export const copy = {
     download: { title: 'Download Sweety', windows: 'Windows', macOS: 'macOS 12.7+', soon: 'Coming soon', actions: { windows: 'Download for Windows', macos: 'Download for Apple Silicon', macosIntel: 'Download for Intel' } },
     instructions: {
       title: "Sweety 2.0 instructions",
-      intro: "Sweety 2.0 signs in to LINE through OKLine, receives messages directly, and replies using your selected persona. Configure an AI key, sign in to LINE, then select targets. AI never initiates contact.",
+      intro: "Sweety 2.0 signs in to LINE through OKLine, receives messages directly, and replies using your selected persona. Set up AI, sign in to LINE, then select targets. AI never initiates contact.",
       quote: '“The more of their time you delay, the more time and labor they must spend—and the more people you help protect from being scammed.”',
       openSourceNote: '* Sweety is completely free and open source. If you have safety concerns about the precompiled executable, you are welcome to rebuild it from Git.',
       perspective: {
@@ -350,7 +350,7 @@ export const copy = {
       guide: {
         controlPanel: {
           title: 'Control panel',
-          body: "Open management to configure AI and LINE, select targets, then press Start. Monitoring turns the button into a red Stop button. Stop at any time to take over. An API key for the selected provider is required to start.",
+          body: "Open management to configure AI and LINE, select targets, then press Start. Monitoring turns the button into a red Stop button. Stop at any time to take over. If you use Agnes or the OpenAI API, enter the corresponding API key before starting.",
           imageAlt: 'Sweety control panel with Start, Open management interface, and Quit App buttons',
         },
         dashboard: {
@@ -360,7 +360,7 @@ export const copy = {
         },
         basicSettings: {
           title: 'Basic settings',
-          body: "Choose Agnes or OpenAI and enter that provider’s API Key and Model. Agnes defaults to agnes-3.0-flash. Links below the fields open both key application pages. Keys and models are saved separately and retained when switching. History defaults to 6 messages and accepts 4–30. Context is fetched directly from LINE for each reply and kept only in memory; conversation content is not saved to the local database or exported. Set a reply delay and select Save settings.",
+          body: "If you already have the ChatGPT desktop app installed, select ChatGPT / Codex in Basic settings and sign in to your ChatGPT account. Sweety connects directly to ChatGPT and uses the Codex allowance included in your subscription. No API key is required. If you choose Agnes or the OpenAI API, enter that provider’s API key and model. Agnes defaults to agnes-3.0-flash. Links below the fields open both key application pages. Keys and models are saved separately and retained when switching. History defaults to 6 messages and accepts 4–30. Context is fetched directly from LINE for each reply and kept only in memory; conversation content is not saved to the local database or exported. Set a reply delay and select Save settings.",
           imageAlt: "Sweety 2.0 — Agnes API Key, agnes-3.0-flash, conversation history",
         },
         targetList: {
@@ -389,7 +389,7 @@ export const copy = {
     notice: {
       title: 'Important notes',
       intro: "Before starting Sweety 2.0, complete these steps:",
-      checklist: ["Configure an Agnes / OpenAI API key", "Scan the LINE login QR code", "Select targets and enable Reply"],
+      checklist: ["Set up AI by connecting ChatGPT or entering an API key", "Scan the LINE login QR code", "Select targets and enable Reply"],
       connection: "Keep Sweety running and the computer online and awake. Messages are not received while stopped and are not replayed in bulk when monitoring resumes.",
     },
     faq: {
@@ -449,7 +449,7 @@ export const copy = {
     download: { title: 'Sweetyをダウンロード', windows: 'Windows', macOS: 'macOS 12.7+', soon: '近日公開', actions: { windows: 'Windows版をダウンロード', macos: 'Apple Silicon版をダウンロード', macosIntel: 'Intel版をダウンロード' } },
     instructions: {
       title: "Sweety 2.0 の使い方",
-      intro: "Sweety 2.0はOKLine経由でLINEにログインし、メッセージを直接受信して選択した人物設定で返信します。AI Keyを設定し、LINEにログインして対象を選んでください。AIから先に連絡することはありません。",
+      intro: "Sweety 2.0はOKLine経由でLINEにログインし、メッセージを直接受信して選択した人物設定で返信します。AIを設定し、LINEにログインして対象を選んでください。AIから先に連絡することはありません。",
       quote: '「相手の時間を長く奪うほど、詐欺業者はより多くの時間と人件費を費やすことになり、その分だけ被害に遭う人を減らせます。」',
       openSourceNote: '※ Sweetyは完全無料のオープンソースソフトウェアです。配布済み実行ファイルの安全性が気になる場合は、Gitからご自身でビルドできます。',
       perspective: {
@@ -508,7 +508,7 @@ export const copy = {
       guide: {
         controlPanel: {
           title: 'コントロールパネル',
-          body: "「管理画面を開く」でAIとLINEを設定し、対象を選んで「開始」を押します。監視中は赤い「停止」ボタンになります。いつでも停止して自分で対応できます。選択したAIのAPI Keyが未設定の場合は開始できません。",
+          body: "「管理画面を開く」でAIとLINEを設定し、対象を選んで「開始」を押します。監視中は赤い「停止」ボタンになります。いつでも停止して自分で対応できます。AgnesまたはOpenAI APIを使う場合は、開始前にそのサービスのAPIキーを入力してください。",
           imageAlt: '開始、管理画面を開く、アプリを終了するボタンがあるSweetyのコントロールパネル',
         },
         dashboard: {
@@ -518,7 +518,7 @@ export const copy = {
         },
         basicSettings: {
           title: '基本設定',
-          body: "AgnesまたはOpenAIを選び、そのサービスのAPI KeyとModelを入力します。Agnesの初期モデルはagnes-3.0-flashです。各社のKey取得リンクもあります。切り替えても両社のKeyとモデルは個別に保持されます。会話履歴は初期値6件、設定範囲4～30件です。返信ごとにLINEから履歴を取得してメモリ内だけで使用し、会話内容のローカル保存やエクスポートは行いません。返信の待ち時間を設定し「保存」を押してください。",
+          body: "ChatGPTデスクトップアプリをインストール済みの場合は、基本設定で「ChatGPT / Codex」を選び、ChatGPTアカウントでログインしてください。SweetyがChatGPTに直接接続し、契約プランに含まれるCodexの利用枠を使います。APIキーは不要です。AgnesまたはOpenAI APIを選ぶ場合は、そのサービスのAPIキーとモデルを入力してください。Agnesの初期モデルはagnes-3.0-flashです。各社のKey取得リンクもあります。切り替えても両社のKeyとモデルは個別に保持されます。会話履歴は初期値6件、設定範囲4～30件です。返信ごとにLINEから履歴を取得してメモリ内だけで使用し、会話内容のローカル保存やエクスポートは行いません。返信の待ち時間を設定し「保存」を押してください。",
           imageAlt: "Sweety 2.0 — Agnes API Key, agnes-3.0-flash, conversation history",
         },
         targetList: {
@@ -547,7 +547,7 @@ export const copy = {
     notice: {
       title: '注意事項',
       intro: "Sweety 2.0の開始前に、次の設定を完了してください。",
-      checklist: ["Agnes／OpenAIのAPI Keyを設定", "LINEのQRコードでログイン", "対象を選んで返信を有効化"],
+      checklist: ["ChatGPTに接続するか、APIキーを入力してAIを設定", "LINEのQRコードでログイン", "対象を選んで返信を有効化"],
       connection: "Sweetyを実行し、パソコンのネット接続を維持してスリープを避けてください。停止中のメッセージは受信せず、再開後にまとめて返信することもありません。",
     },
     faq: {

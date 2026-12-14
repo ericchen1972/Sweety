@@ -386,6 +386,7 @@ function SettingsPage({ state, setState, copy, onToast }: { state: AppState; set
     <form onSubmit={submit} className="max-w-3xl space-y-8">
       <section className="space-y-5">
         <h2 className="section-title">{copy.provider}</h2>
+        <p className="text-sm leading-6 text-slate-600 dark:text-zinc-300">{copy.chatgptAllowance}</p>
         <label className="block">
           <span className="mb-2 block text-sm font-medium">{copy.provider}</span>
           <select className="form-input" value={form.aiProvider} onChange={(event) => setForm({ ...form, aiProvider: event.target.value as AppState["settings"]["aiProvider"] })}>

@@ -1,6 +1,7 @@
 import type { Locale } from "./domain";
 
 const zhTW = {
+  chatgptAllowance: "如果您有安裝 ChatGPT 桌面版，即可使用 ChatGPT 訂閱或免費額度，無需輸入 API 金鑰。",
   codexProvider: "ChatGPT／Codex（免 API Key）",
   codexReady: "Codex 已登入，可使用 ChatGPT 帳號",
   codexVerified: "連線測試成功，已收到 AI 回覆",
@@ -151,6 +152,7 @@ const zhTW = {
 };
 
 const en: typeof zhTW = {
+  chatgptAllowance: "With the ChatGPT desktop app, you can use your subscription or free allowance without an API key.",
   codexProvider: "ChatGPT / Codex (no API key)",
   codexReady: "Codex is signed in with ChatGPT",
   codexVerified: "Connection verified: AI response received",
@@ -301,6 +303,7 @@ const en: typeof zhTW = {
 };
 
 const ja: typeof zhTW = {
+  chatgptAllowance: "ChatGPT デスクトップ版をインストール済みなら、API キーなしで有料プランの利用枠や無料枠を使えます。",
   codexProvider: "ChatGPT / Codex（API Key不要）",
   codexReady: "ChatGPTアカウントでCodexにログイン済み",
   codexVerified: "接続テスト成功：AIの応答を受信しました",

@@ -160,7 +160,7 @@ class StartupWindow(NSObject):
             return
         c = self.copy_text
         first = flow.page == 'line'
-        self._reset(520, 536)
+        self._reset(520, 536 if first else 588)
         self.window.setTitle_('Sweety  ·  ' + c['setup'])
         self._image(self.logo, 30, 11, 40)
         self._label('Sweety', (80, 16, 130, 35), 22, bold=True, left=True)
@@ -173,13 +173,13 @@ class StartupWindow(NSObject):
             title = ('✓  ' if not first and idx == 0 else '') + c[key]
             self._label(title, (x, 70, 220, 25), bold=True, color=color)
             self._box((x, 98, 220, 4), color, 2)
-        self._box((28, 120, 464, 335), NSColor.controlBackgroundColor())
+        self._box((28, 120, 464, 335 if first else 387), NSColor.controlBackgroundColor())
         if first:
             self._line()
         else:
             self._ai()
-            self._button(c['back'], 'back:', (25, 477, 110, 36), not flow.busy)
-        self.next_button = self._button(c['next'], 'nextStep:', (373, 477, 123, 36),
+            self._button(c['back'], 'back:', (25, self.height - 59, 110, 36), not flow.busy)
+        self.next_button = self._button(c['next'], 'nextStep:', (373, self.height - 59, 123, 36),
                                         flow.can_advance, primary=flow.can_advance)
 
     @objc.python_method
@@ -226,10 +226,10 @@ class StartupWindow(NSObject):
         choices.setEnabled_(not flow.busy)
         self.content.addSubview_(choices)
         secondary = NSColor.secondaryLabelColor()
+        self._label(c['codex_hint'], (51, 193, 418, 46), 13, color=secondary)
         if chat:
-            self._label(c['codex_hint'], (45, 205, 430, 54), color=secondary)
             info = chatgpt_message(flow)
-            self._label(c[info], (43, 266, 434, 52), 16, bold=True,
+            self._label(c[info], (43, 275, 434, 52), 16, bold=True,
                         color=NSColor.systemGreenColor() if info == 'codex_ready' else None)
             if flow.codex_models:
                 self._label(c['model'], (60, 333, 72, 28), 13, bold=True, left=True)
@@ -249,34 +249,34 @@ class StartupWindow(NSObject):
                 self._button(c['refresh'], 'refresh:', (265, 328, 154, 36), not flow.busy)
         else:
             key, model = flow.inputs[flow.provider]
-            for title, y in ((c['service'], 202), ('API Key', 252), (c['model'], 302)):
+            for title, y in ((c['service'], 254), ('API Key', 304), (c['model'], 354)):
                 self._label(title, (63, y+3, 96, 28), 13, bold=True, left=True)
-            popup = NSPopUpButton.alloc().initWithFrame_pullsDown_(self._frame(153, 201, 308, 30), False)
+            popup = NSPopUpButton.alloc().initWithFrame_pullsDown_(self._frame(153, 253, 308, 30), False)
             popup.addItemsWithTitles_(['OpenAI', 'Agnes AI'])
             popup.selectItemAtIndex_(0 if flow.provider == 'openai' else 1)
             popup.setTarget_(self)
             popup.setAction_('provider:')
             popup.setEnabled_(not flow.busy)
             self.content.addSubview_(popup)
-            self.key_input = NSSecureTextField.alloc().initWithFrame_(self._frame(156, 251, 302, 28))
-            self.model_input = NSComboBox.alloc().initWithFrame_(self._frame(156, 301, 213, 28))
+            self.key_input = NSSecureTextField.alloc().initWithFrame_(self._frame(156, 303, 302, 28))
+            self.model_input = NSComboBox.alloc().initWithFrame_(self._frame(156, 353, 213, 28))
             self.model_input.setNumberOfVisibleItems_(8)
-            self.reload_button = self._button(c['models_refresh'], 'reloadModels:', (371, 297, 94, 35))
+            self.reload_button = self._button(c['models_refresh'], 'reloadModels:', (371, 349, 94, 35))
             for field, value in ((self.key_input, key), (self.model_input, model)):
                 field.setStringValue_(value)
                 field.setEnabled_(not flow.busy)
                 self.content.addSubview_(field)
             self.lookup = ModelLookup()
             self.last_result = None
-            self.model_hint = self._label('', (43, 338, 434, 34), 12, color=secondary)
+            self.model_hint = self._label('', (43, 390, 434, 34), 12, color=secondary)
             if not flow.busy:
                 self._sync_models()
             else:
                 self.reload_button.setEnabled_(False)
             if not flow.detected:
-                self._label(c['codex_not_installed'], (45, 371, 430, 32), 12, color=secondary)
+                self._label(c['codex_not_installed'], (45, 423, 430, 32), 12, color=secondary)
         message = 'test' if flow.busy == 'test' else flow.error or 'check_hint'
-        self._label(c[message], (46, 399, 428, 50), 13,
+        self._label(c[message], (46, 451, 428, 50), 13,
                     color=NSColor.systemRedColor() if flow.error else secondary)
 
     @objc.python_method

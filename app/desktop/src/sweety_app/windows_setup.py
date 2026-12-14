@@ -111,15 +111,15 @@ class WindowsStartup:
     def _ai(self):
         flow, c = self.flow, self.c
         row = self.tk.Frame(self.card, bg='white')
-        row.pack(pady=18)
+        row.pack(pady=12)
         for key, label in (('codex', 'ChatGPT'), (flow.api_choice, 'API Key')):
             selected = flow.provider == key
             self.tk.Button(row, text=label, width=15, pady=6,
                 bg='#1263cf' if selected else '#edf1f6', fg='white' if selected else '#1c263d',
                 state='disabled' if flow.busy or (key == 'codex' and not flow.detected) else 'normal',
                 command=lambda provider=key: self._select(provider)).pack(side='left')
+        self._label(self.card, c['codex_hint'], 14, pad=(0, 10))
         if flow.provider == 'codex':
-            self._label(self.card, c['codex_hint'], 14, pad=12)
             info = chatgpt_message(flow)
             self._label(self.card, c[info], 16, bold=True, pad=12)
             if flow.codex_models:
@@ -160,7 +160,7 @@ class WindowsStartup:
                 self.key.configure(state='disabled')
                 self.model.configure(state='disabled')
             for i, (title, widget) in enumerate(((c['service'], popup), ('API Key', self.key), (c['model'], model_row))):
-                self.tk.Label(form, text=title, bg='white', fg='#1c263d').grid(row=i, column=0, padx=8, pady=10)
+                self.tk.Label(form, text=title, bg='white', fg='#1c263d').grid(row=i, column=0, padx=8, pady=8)
                 widget.grid(row=i, column=1, sticky='ew')
             self.lookup = ModelLookup()
             self.last_result = None
@@ -172,7 +172,7 @@ class WindowsStartup:
             if not flow.detected:
                 self._label(self.card, c['codex_not_installed'], 13, pad=3)
         message = 'test' if flow.busy == 'test' else flow.error or 'check_hint'
-        self._label(self.card, c[message], 14, '#b02b32' if flow.error else '#485876', pad=12)
+        self._label(self.card, c[message], 14, '#b02b32' if flow.error else '#485876', pad=8)
 
     def _sync_models(self, refresh=False):
         result = self.lookup.update(self.flow.provider, refresh=refresh)

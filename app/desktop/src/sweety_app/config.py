@@ -8,7 +8,7 @@ from pathlib import Path
 
 APP_NAME = "Sweety"
 DEFAULT_OPENAI_MODEL = "gpt-6.3-astra"
-APP_VERSION = "2.0.5"
+APP_VERSION = "2.0.6"
 API_HOST = "127.0.0.1"
 API_PORT = 8891
 MANAGEMENT_URL = f"http://{API_HOST}:{API_PORT}/"
