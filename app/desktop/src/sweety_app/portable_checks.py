@@ -1,4 +1,4 @@
-"""Offline checks of the actual frozen Windows executable; no LINE login/send."""
+"""Frozen Windows checks. ChatGPT connectivity is opt-in. No LINE login or send."""
 from __future__ import annotations
 
 import json
@@ -9,7 +9,22 @@ import traceback
 import uuid
 
 
-def self_check(output):
+def check_chatgpt(client, base):
+    """Exercise the dashboard's real status and test routes without using saved settings."""
+    response = client.get(base + '/api/codex/status', params={'refresh': True}, timeout=25)
+    response.raise_for_status()
+    status = response.json()
+    model = status.get('defaultModel')
+    if not status.get('ready') or not model or model not in status.get('models', []):
+        raise RuntimeError(status.get('status', 'codex_model_unavailable'))
+    response = client.post(base + '/api/codex/test', json={'model': model}, timeout=45)
+    result = response.json()
+    if response.status_code != 200 or not result.get('ready') or result.get('status') != 'codex_verified':
+        raise RuntimeError(result.get('code', 'codex_test_failed'))
+    return {'model': model, 'modelCount': len(status['models']), 'verified': True}
+
+
+def self_check(output, *, test_chatgpt=False):
     import keyring
     import requests
     from . import bootstrap
@@ -83,6 +98,8 @@ def self_check(output):
                 assert requests.get(base + '/api/line/status', timeout=5).json()['status'] == 'disconnected'
                 assert root.winfo_exists()
                 report.update(gui=True, frontend=True, api=True)
+                if test_chatgpt:
+                    report['chatgpt'] = check_chatgpt(requests, base)
                 report['services'] = services
 
             run_window(factory=lambda: bootstrap.start_services(external=False),

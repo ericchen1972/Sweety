@@ -294,3 +294,59 @@ def test_image_never_switches_away_from_an_explicit_text_only_model(tmp_path):
         service.decide(model='text-only', schema={}, messages=[{'role': 'user', 'content': [
             {'type': 'image_url', 'image_url': {'url': 'data:image/png;base64,aGVsbG8='}}]}])
     assert 'thread/start' not in process.stdin.getvalue()
+
+
+def test_windows_prefers_registered_chatgpt_and_tracks_updates(tmp_path, monkeypatch):
+    from sweety_app import codex
+    monkeypatch.setattr(codex.sys, 'platform', 'win32')
+    monkeypatch.setenv('LOCALAPPDATA', str(tmp_path))
+    fallback = tmp_path / 'Programs/Codex/resources/codex.exe'
+    fallback.parent.mkdir(parents=True)
+    fallback.touch(mode=0o755)
+    registered = []
+    def roots(family):
+        assert family == 'OpenAI.Codex_2p2nqsd0c76g0'
+        return registered
+    monkeypatch.setattr(codex, '_windows_package_roots', roots)
+    def no_cli(_):
+        pytest.fail('unexpected CLI lookup')
+
+    for version in ['26.1209.5187.0_arm64', '27.101.12.0_x64']:
+        root = tmp_path / 'Windows Apps' / f'OpenAI.Codex_{version}__2p2nqsd0c76g0'
+        registered[:] = [tmp_path / 'resources-only', root]
+        executable = root / 'app/resources/codex.exe'
+        executable.parent.mkdir(parents=True)
+        executable.touch(mode=0o755)
+        assert codex.discover_codex(which=no_cli) == str(executable)
+    registered.clear()
+    assert codex.discover_codex(which=no_cli) == str(fallback)
+
+
+def test_windows_chatgpt_without_runtime_or_with_inaccessible_package(tmp_path, monkeypatch):
+    from sweety_app import codex
+    monkeypatch.setattr(codex.sys, 'platform', 'win32')
+    monkeypatch.setenv('LOCALAPPDATA', str(tmp_path))
+    app = tmp_path / 'app/ChatGPT.exe'
+    app.parent.mkdir()
+    app.touch(mode=0o755)
+    monkeypatch.setattr(codex, '_windows_package_roots', lambda family: [tmp_path])
+    assert codex.discover_codex(which=lambda _: None) is None
+    def unavailable(family):
+        raise OSError('package API unavailable')
+    monkeypatch.setattr(codex, '_windows_package_roots', unavailable)
+    assert codex.discover_codex(which=lambda _: 'existing-cli') == 'existing-cli'
+
+
+@pytest.mark.filterwarnings("ignore:You should not use the 'timeout' argument with the TestClient.*")
+def test_explicit_windows_chatgpt_check_tests_default_and_returns_no_account_data(tmp_path):
+    from sweety_app.portable_checks import check_chatgpt
+    class Service:
+        def status(self, refresh=False):
+            assert refresh
+            return {'ready':True, 'models':['first','chosen'], 'defaultModel':'chosen', 'planType':'private'}
+        def test(self, model):
+            assert model == 'chosen'
+            return {'ready': True, 'status': 'codex_verified'}
+    client = TestClient(create_app(Database(tmp_path/'check.db'), codex_service=Service()),
+                        base_url='http://127.0.0.1:8891')
+    assert check_chatgpt(client, '') == {'model': 'chosen', 'modelCount': 2, 'verified': True}

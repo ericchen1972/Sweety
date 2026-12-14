@@ -20,21 +20,72 @@ class CodexError(RuntimeError):
     """Only stable error codes leave this boundary; server bodies may contain private data."""
 
 
+def _windows_package_roots(family):
+    """Ask Windows for this user's registered packages, independent of installation drive or CPU."""
+    import ctypes
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL('kernel32')
+    size_ptr = ctypes.POINTER(wintypes.UINT)
+    names = kernel.GetPackagesByPackageFamily
+    names.argtypes = [wintypes.LPCWSTR, size_ptr, ctypes.POINTER(wintypes.LPWSTR),
+                      size_ptr, wintypes.LPWSTR]
+    names.restype = wintypes.LONG
+    location = kernel.GetPackagePathByFullName
+    location.argtypes = [wintypes.LPCWSTR, size_ptr, wintypes.LPWSTR]
+    location.restype = wintypes.LONG
+
+    count, length = wintypes.UINT(), wintypes.UINT()
+    insufficient_buffer = 122
+    if names(family, count, None, length, None) != insufficient_buffer or not count.value:
+        return
+    entries = (wintypes.LPWSTR * count.value)()
+    buffer = ctypes.create_unicode_buffer(length.value)
+    if names(family, count, entries, length, buffer) != 0:
+        return
+    for i in range(count.value):
+        name = entries[i]
+        size = wintypes.UINT()
+        if location(name, size, None) != insufficient_buffer:
+            continue
+        path = ctypes.create_unicode_buffer(size.value)
+        if location(name, size, path) == 0:
+            yield Path(path.value)
+
+
+def _windows_candidates():
+    # The Store app is named ChatGPT but its package identity is OpenAI.Codex.
+    try:
+        for root in _windows_package_roots('OpenAI.Codex_2p2nqsd0c76g0'):
+            yield root / 'app/resources/codex.exe'
+    except (AttributeError, OSError):
+        pass  # The package APIs may be unavailable on older systems.
+
+    local = Path(os.environ.get('LOCALAPPDATA', Path.home() / 'AppData/Local'))
+    try:
+        yield from sorted((local / 'OpenAI/Codex/bin').glob('*/codex.exe'),
+                          key=lambda path: path.stat().st_mtime, reverse=True)
+    except OSError:
+        pass  # Codex can replace a version while we are looking it up.
+    yield local / 'Programs/Codex/resources/codex.exe'
+
+
 def discover_codex(*, candidates=None, which=shutil.which):
     if candidates is None:
-        roots = [Path('/Applications'), Path.home() / 'Applications']
-        candidates = [root / relative for root in roots for relative in (
-            'ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex',
-            'Codex.app/Contents/Resources/codex',
-        )] + [Path.home() / '.local/bin/codex']
         if sys.platform == 'win32':
-            local = Path(os.environ.get('LOCALAPPDATA', Path.home() / 'AppData/Local'))
-            candidates = sorted((local / 'OpenAI/Codex/bin').glob('*/codex.exe'),
-                                key=lambda path: path.stat().st_mtime, reverse=True)
-            candidates.append(local / 'Programs/Codex/resources/codex.exe')
+            candidates = _windows_candidates()
+        else:
+            roots = [Path('/Applications'), Path.home() / 'Applications']
+            candidates = [root / relative for root in roots for relative in (
+                'ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex',
+                'Codex.app/Contents/Resources/codex',
+            )] + [Path.home() / '.local/bin/codex']
     for path in candidates:
-        if Path(path).is_file() and os.access(path, os.X_OK):
-            return str(path)
+        try:
+            if Path(path).is_file() and os.access(path, os.X_OK):
+                return str(path)
+        except OSError:
+            continue
     return which('codex')
 
 

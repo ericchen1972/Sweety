@@ -3,7 +3,7 @@ Sweety — Windows x64 免安裝版
 1. 保留完整的 Sweety 資料夾，雙擊 Sweety.exe。若取得的是 ZIP，請先完整解壓縮。
 2. 首次使用時按「顯示 QR Code」，用手機 LINE 掃描並確認登入。
    若畫面顯示驗證碼，請在手機上輸入。登入成功後按「下一步」。
-3. 偵測到可用的 Codex 時，Sweety 會優先選擇 ChatGPT。需要時請登入 ChatGPT。
+3. Sweety 會自動偵測 Windows 版 ChatGPT 內建的 Codex。偵測成功時不必另裝 Codex CLI，請依提示登入 ChatGPT。
    下拉選單會顯示本機 Codex 提供的模型，首次設定時會選取標有「預設」的模型。
    選擇 API Key 和服務商後，Sweety 會從官網讀取模型清單。無須先填金鑰，也可手動輸入模型名稱。
 4. 使用 API 時，請先輸入該服務商的金鑰。按「下一步」測試所選模型。收到有效的 AI 回覆後，Sweety 才會開啟主面板和管理頁面。
@@ -25,7 +25,8 @@ Sweety for Windows x64
 
 Extract the entire folder and run Sweety.exe. Python and Node are bundled.
 Sign in to LINE with your phone, then choose ChatGPT or an OpenAI or Agnes AI API key.
-ChatGPT lists models from local Codex and initially selects its default model.
+Sweety detects the Codex runtime included with ChatGPT for Windows. If detected, no separate Codex CLI is needed.
+The model list comes from local Codex and initially selects its default model.
 For API providers, Sweety loads models from sweety.tw without sending your key.
 Enter a key if using an API provider. Select Next to test the model you chose.
 Each launch checks LINE and sends a small test request to the selected AI provider.

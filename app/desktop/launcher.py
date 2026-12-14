@@ -9,11 +9,11 @@ def main():
         except Exception:
             raise SystemExit(1)
         return
-    if len(sys.argv) == 3 and sys.argv[1] == "--windows-self-check":
+    if len(sys.argv) == 3 and sys.argv[1] in ("--windows-self-check", "--windows-chatgpt-check"):
         # Avoid a modal PyInstaller error dialog trapping unattended CI checks.
         try:
             from sweety_app.portable_checks import self_check
-            self_check(sys.argv[2])
+            self_check(sys.argv[2], test_chatgpt=sys.argv[1] == "--windows-chatgpt-check")
         except Exception:
             import json
             from pathlib import Path

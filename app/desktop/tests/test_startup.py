@@ -320,6 +320,7 @@ def test_windows_can_find_chatgpt_runtime_without_shell_path(tmp_path, monkeypat
     path.touch(mode=0o755)
     monkeypatch.setenv('LOCALAPPDATA', str(tmp_path))
     monkeypatch.setattr(codex.sys, 'platform', 'win32')
+    monkeypatch.setattr(codex, '_windows_package_roots', lambda family: [])
     assert codex.discover_codex(which=lambda _: None) == str(path)
 
 
