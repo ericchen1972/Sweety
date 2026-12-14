@@ -3,7 +3,7 @@ import base64
 
 import objc
 from AppKit import (
-    NSApplication, NSBackingStoreBuffered, NSBox, NSBoxCustom, NSButton,
+    NSApplication, NSBackingStoreBuffered, NSBox, NSBoxCustom, NSButton, NSComboBox,
     NSColor, NSFont, NSImage, NSImageScaleProportionallyUpOrDown, NSImageView,
     NSLineBreakByWordWrapping, NSMakeRect, NSMenu, NSMenuItem, NSPopUpButton,
     NSProgressIndicator, NSProgressIndicatorStyleSpinning, NSSecureTextField,
@@ -14,6 +14,7 @@ from AppKit import (
 from Foundation import NSData, NSObject
 
 from .config import LOGO_PATH
+from .model_choices import ModelLookup
 from .startup_text import chatgpt_message, line_message, startup_copy
 
 
@@ -77,7 +78,7 @@ class StartupWindow(NSObject):
     @objc.python_method
     def _reset(self, w, h):
         self.height = h
-        self.key_input = self.model_input = None
+        self.key_input = self.model_input = self.lookup = None
         self.content = NSView.alloc().initWithFrame_(NSMakeRect(0, 0, w, h))
         if tuple(self.window.contentView().frame().size) != (w, h):
             self.window.setContentSize_((w, h))
@@ -147,6 +148,8 @@ class StartupWindow(NSObject):
         state = (flow.page, flow.busy, flow.error, flow.provider, flow.detected,
                  flow.line_status, flow.codex_status)
         if state == self.signature:
+            if self.lookup and not flow.busy:
+                self._sync_models()
             return
         self.signature = state
         if flow.page == 'splash':
@@ -244,16 +247,41 @@ class StartupWindow(NSObject):
             popup.setEnabled_(not flow.busy)
             self.content.addSubview_(popup)
             self.key_input = NSSecureTextField.alloc().initWithFrame_(self._frame(156, 251, 302, 28))
-            self.model_input = NSTextField.alloc().initWithFrame_(self._frame(156, 301, 302, 28))
+            self.model_input = NSComboBox.alloc().initWithFrame_(self._frame(156, 301, 213, 28))
+            self.model_input.setNumberOfVisibleItems_(8)
+            self.reload_button = self._button(c['models_refresh'], 'reloadModels:', (371, 297, 94, 35))
             for field, value in ((self.key_input, key), (self.model_input, model)):
                 field.setStringValue_(value)
                 field.setEnabled_(not flow.busy)
                 self.content.addSubview_(field)
+            self.lookup = ModelLookup()
+            self.last_result = None
+            self.model_hint = self._label('', (43, 338, 434, 34), 12, color=secondary)
+            if not flow.busy:
+                self._sync_models()
+            else:
+                self.reload_button.setEnabled_(False)
             if not flow.detected:
-                self._label(c['codex_not_installed'], (45, 349, 430, 40), 12, color=secondary)
+                self._label(c['codex_not_installed'], (45, 371, 430, 32), 12, color=secondary)
         message = 'test' if flow.busy == 'test' else flow.error or 'check_hint'
         self._label(c[message], (46, 399, 428, 50), 13,
                     color=NSColor.systemRedColor() if flow.error else secondary)
+
+    @objc.python_method
+    def _sync_models(self, refresh=False):
+        editor = self.key_input.currentEditor()
+        key = str(editor.string() if editor is not None else self.key_input.stringValue()).strip()
+        result = self.lookup.update(self.flow.provider, key, refresh=refresh)
+        if result is self.last_result:
+            return
+        self.last_result = result
+        self.model_input.removeAllItems()
+        self.model_input.addItemsWithObjectValues_(result['models'])
+        self.model_hint.setStringValue_(self.copy_text[result['status']])
+        self.reload_button.setEnabled_(bool(key) and result['status'] != 'loading')
+
+    def reloadModels_(self, sender):
+        self._sync_models(refresh=True)
 
     @objc.python_method
     def _remember(self):

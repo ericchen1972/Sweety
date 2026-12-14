@@ -2,6 +2,7 @@
 import base64
 
 from .config import LOGO_PATH
+from .model_choices import ModelLookup
 from .startup_text import chatgpt_message, line_message, startup_copy
 
 
@@ -52,8 +53,11 @@ class WindowsStartup:
         state = (flow.page, flow.busy, flow.error, flow.provider, flow.detected,
                  flow.line_status, flow.codex_status)
         if self.signature == state:
+            if self.lookup and not flow.busy:
+                self._sync_models()
             return
         self.signature = state
+        self.lookup = None
         if flow.page == 'splash':
             self._splash(flow.busy or 'starting')
             return
@@ -131,19 +135,41 @@ class WindowsStartup:
             popup.current(0 if flow.provider == 'openai' else 1)
             popup.bind('<<ComboboxSelected>>', lambda _: self._select(('openai', 'sweety')[popup.current()]))
             self.key = self.ttk.Entry(form, show='*', width=30)
-            self.model = self.ttk.Entry(form, width=30)
+            model_row = self.tk.Frame(form, bg='white')
+            self.model = self.ttk.Combobox(model_row, width=22, height=8)
+            self.model.pack(side='left', fill='x', expand=True)
+            self.reload_button = self.ttk.Button(model_row, text=c['models_refresh'],
+                command=lambda: self._sync_models(refresh=True), state='disabled')
+            self.reload_button.pack(side='left', padx=(6, 0))
             self.key.insert(0, key)
             self.model.insert(0, model)
             if flow.busy:
                 self.key.configure(state='disabled')
                 self.model.configure(state='disabled')
-            for i, (title, widget) in enumerate(((c['service'], popup), ('API Key', self.key), (c['model'], self.model))):
+            for i, (title, widget) in enumerate(((c['service'], popup), ('API Key', self.key), (c['model'], model_row))):
                 self.tk.Label(form, text=title, bg='white', fg='#1c263d').grid(row=i, column=0, padx=8, pady=10)
                 widget.grid(row=i, column=1, sticky='ew')
+            self.lookup = ModelLookup()
+            self.last_result = None
+            self.model_hint = self.tk.Label(self.card, bg='white', fg='#485876',
+                                           wraplength=430, font=('Microsoft JhengHei UI', -13))
+            self.model_hint.pack(pady=3)
+            if not flow.busy:
+                self._sync_models()
             if not flow.detected:
-                self._label(self.card, c['codex_not_installed'], 13)
+                self._label(self.card, c['codex_not_installed'], 13, pad=3)
         message = 'test' if flow.busy == 'test' else flow.error or 'check_hint'
         self._label(self.card, c[message], 14, '#b02b32' if flow.error else '#485876', pad=12)
+
+    def _sync_models(self, refresh=False):
+        key = self.key.get().strip()
+        result = self.lookup.update(self.flow.provider, key, refresh=refresh)
+        if self.last_result is result:
+            return
+        self.last_result = result
+        self.model.configure(values=result['models'])
+        self.model_hint.configure(text=self.c[result['status']])
+        self.reload_button.configure(state='normal' if key and result['status'] != 'loading' else 'disabled')
 
     def _remember(self):
         if self.key is not None:
