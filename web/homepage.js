@@ -8,7 +8,7 @@ export function resolveLocale(locales, fallbackLocale) {
 }
 
 export const downloadConfig = Object.freeze({
-  windows: 'https://sweety.tw/downloads/Sweety-Windows-Setup-2.0.6-3f93b67b8f86.exe',
+  windows: 'https://sweety.tw/downloads/Sweety-Windows-Setup-2.0.6-e2bacd4758f7.exe',
   macos: 'https://sweety.tw/downloads/Sweety-M1-2.0.6.dmg',
   macosIntel: 'https://sweety.tw/downloads/Sweety-Intel-2.0.6.dmg',
 });

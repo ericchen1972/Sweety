@@ -17,7 +17,7 @@ const sitemap = await readFile(new URL('sitemap.xml', webRoot), 'utf8').catch(()
 const llms = await readFile(new URL('llms.txt', webRoot), 'utf8').catch(() => '');
 const moduleUrl = new URL('homepage.js', webRoot);
 const homepage = await import(moduleUrl).catch(() => ({}));
-const expectedWindowsDownload = 'https://sweety.tw/downloads/Sweety-Windows-Setup-2.0.6-3f93b67b8f86.exe';
+const expectedWindowsDownload = 'https://sweety.tw/downloads/Sweety-Windows-Setup-2.0.6-e2bacd4758f7.exe';
 const expectedMacDownload = 'https://sweety.tw/downloads/Sweety-M1-2.0.6.dmg';
 
 test('macOS DMG build uses a drag-to-Applications staging folder and verifies the mounted image', () => {
@@ -58,6 +58,15 @@ test('Windows release helper validates and verifies the uploaded Inno Setup bina
   assert.match(windowsReleaseHelper, /ftp_rename/);
   assert.match(windowsReleaseHelper, /ftp_size\([^)]*\)[^;]*filesize\(/s);
   assert.doesNotMatch(windowsReleaseHelper, /echo[^;]*(?:password|user)/i);
+});
+
+test('Windows aliases and the original 2.0.6 link redirect only to the current installer', async () => {
+  const nginx = await readFile(new URL('../app/tools/sweety_windows_download_redirects.nginx.conf', webRoot), 'utf8');
+  const pattern = new RegExp(nginx.match(/location ~ (\S+) \{/)?.[1] ?? '');
+  assert.match('/downloads/Sweety-Windows-Setup-latest.exe', pattern);
+  assert.match('/downloads/Sweety-Windows-Setup-2.0.6-3f93b67b8f86.exe', pattern);
+  assert.doesNotMatch(new URL(expectedWindowsDownload).pathname, pattern);
+  assert.ok(nginx.includes('return 302 ' + expectedWindowsDownload + ';'));
 });
 
 test('homepage deployment remains website-only and never rebuilds the desktop app', () => {

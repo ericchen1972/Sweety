@@ -1,13 +1,13 @@
 {
   "latestVersion": "2.0.6",
   "downloads": {
-    "windows": "https://sweety.tw/downloads/Sweety-Windows-Setup-2.0.6-3f93b67b8f86.exe",
+    "windows": "https://sweety.tw/downloads/Sweety-Windows-Setup-2.0.6-e2bacd4758f7.exe",
     "macos": "https://sweety.tw/#download"
   },
   "platforms": {
     "windows": {
       "latestVersion": "2.0.6",
-      "downloadUrl": "https://sweety.tw/downloads/Sweety-Windows-Setup-2.0.6-3f93b67b8f86.exe"
+      "downloadUrl": "https://sweety.tw/downloads/Sweety-Windows-Setup-2.0.6-e2bacd4758f7.exe"
     },
     "macos": {
       "latestVersion": "2.0.6",
