@@ -21,6 +21,7 @@ from .remote_catalog import sync_remote_catalog
 from .region_access import check_region_access
 from .repositories import Repository
 from .runtime import ServerRuntime
+from .startup import StartupFlow
 from .updates import UpdateState, check_remote_update
 
 @dataclass
@@ -31,8 +32,11 @@ class Services:
     runtime: ServerRuntime
     update_state: UpdateState
     locale: str
+    startup: StartupFlow | None = None
 
     def stop(self) -> None:
+        if self.startup is not None:
+            self.startup.close()
         log_event(logging.getLogger("sweety.app"), "app_stopping")
         try:
             self.monitor.stop()
@@ -68,16 +72,17 @@ def start_services(*, external: bool = True) -> Services:
     ai = AiClient(agnes_key=BUNDLED_AGNES_KEY, repository=repository)
     monitor = MonitorController(repository, line, ai, region_blocked=region_blocked,
         on_exchange_committed=metrics_reporter.report_async)
+    startup = StartupFlow(repository, line, ai) if external else None
     api = create_app(database, monitor=monitor, line_service=line,
-        codex_service=ai.codex,
+        codex_service=ai.codex, startup=startup,
         frontend_dist=FRONTEND_DIST, persona_validator=ai,
         about_loader=AboutContentClient(about_url_for_locale(locale)), update_state=update_state)
     runtime = ServerRuntime(api, API_HOST, API_PORT)
-    services = Services(repository, monitor, line, runtime, update_state, locale)
+    services = Services(repository, monitor, line, runtime, update_state, locale, startup)
     try:
         runtime.start()
-        if external:
-            line.restore()
+        if startup is not None:
+            startup.start()
     except BaseException:
         services.stop()
         raise

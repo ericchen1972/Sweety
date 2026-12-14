@@ -7,6 +7,7 @@ from pathlib import Path
 import queue
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -24,8 +25,11 @@ def discover_codex(*, candidates=None, which=shutil.which):
             'ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex',
             'Codex.app/Contents/Resources/codex',
         )] + [Path.home() / '.local/bin/codex']
-        if os.name == 'nt':
-            candidates += [Path(os.environ.get('LOCALAPPDATA', '')) / 'Programs/Codex/resources/codex.exe']
+        if sys.platform == 'win32':
+            local = Path(os.environ.get('LOCALAPPDATA', Path.home() / 'AppData/Local'))
+            candidates = sorted((local / 'OpenAI/Codex/bin').glob('*/codex.exe'),
+                                key=lambda path: path.stat().st_mtime, reverse=True)
+            candidates.append(local / 'Programs/Codex/resources/codex.exe')
     for path in candidates:
         if Path(path).is_file() and os.access(path, os.X_OK):
             return str(path)
@@ -163,7 +167,7 @@ class CodexService:
         try:
             from .background_processes import background_options
             process = self.process_factory(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL, text=True, bufsize=1, cwd=str(self.work_root),
+                stderr=subprocess.DEVNULL, text=True, encoding='utf-8', bufsize=1, cwd=str(self.work_root),
                 **background_options())
         except OSError as exc:
             raise CodexError('codex_unavailable') from exc
@@ -249,8 +253,8 @@ class CodexService:
         for rpc in sessions:
             rpc.close()
 
-    def decide(self, *, messages, schema):
-        with self.session() as rpc:
+    def decide(self, *, messages, schema, timeout=None):
+        with self.session(timeout=timeout) as rpc:
             models, cursor, seen = [], None, set()
             while True:
                 page = rpc.request('model/list', {'limit': 100, 'includeHidden': False, **({'cursor': cursor} if cursor else {})})
@@ -316,6 +320,7 @@ class CodexService:
     def test(self):
         result = self.decide(messages=[{'role': 'system', 'content': 'Return {"ok":true}.'},
             {'role': 'user', 'content': 'Connection test only.'}],
+            timeout=min(self.timeout, 30),
             schema={'type': 'object', 'properties': {'ok': {'type': 'boolean'}}, 'required': ['ok'], 'additionalProperties': False})
         if result.get('ok') is not True:
             raise CodexError('codex_invalid_result')

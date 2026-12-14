@@ -119,50 +119,13 @@ def test_startup_wires_one_shared_update_state_to_background_check_api_and_deleg
         for keyword in create_app_call.keywords
     )
 
-    mac_main = next(node for node in mac_module.body if isinstance(node, ast.FunctionDef) and node.name == "main")
-    delegate_init = next(
-        node
-        for node in ast.walk(mac_main)
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and node.func.attr == "initWithComponents_locale_updateState_"
-    )
-    assert any(isinstance(argument, ast.Name) and argument.id == "update_state" for argument in delegate_init.args)
-
-    delegate_initializer = next(
-        node
-        for node in delegate.body
-        if isinstance(node, ast.FunctionDef) and node.name == "initWithComponents_locale_updateState_"
-    )
-    assert any(
-        isinstance(node, ast.Assign)
-        and any(
-            isinstance(target, ast.Attribute)
-            and isinstance(target.value, ast.Name)
-            and target.value.id == "self"
-            and target.attr == "update_state"
-            for target in node.targets
-        )
-        and isinstance(node.value, ast.Name)
-        and node.value.id == "update_state"
-        for node in ast.walk(delegate_initializer)
-    )
-
-    launch_callback = next(
-        node
-        for node in delegate.body
-        if isinstance(node, ast.FunctionDef) and node.name == "applicationDidFinishLaunching_"
-    )
+    # macOS now gets the entire Services object asynchronously, once the
+    # splash window is visible. Check the actual shared source of the update.
     panel_bridge_call = next(
-        node
-        for node in ast.walk(launch_callback)
+        node for node in ast.walk(delegate)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "PanelBridge"
     )
     assert any(
-        keyword.arg == "update_state"
-        and isinstance(keyword.value, ast.Attribute)
-        and isinstance(keyword.value.value, ast.Name)
-        and keyword.value.value.id == "self"
-        and keyword.value.attr == "update_state"
+        keyword.arg == "update_state" and ast.unparse(keyword.value) == "self.services.update_state"
         for keyword in panel_bridge_call.keywords
     )

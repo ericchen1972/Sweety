@@ -107,12 +107,21 @@ def create_app(
     update_state: UpdateSource | None = None,
     line_service=None,
     codex_service=None,
+    startup=None,
 ) -> FastAPI:
     database.migrate()
     repository = Repository(database)
     app = FastAPI(title="Sweety Local API", version="0.1.0")
     app.state.repository = repository
     app.state.monitor = monitor
+    if startup is not None:
+        @app.middleware('http')
+        async def require_setup(request: Request, call_next):
+            if startup.page != 'ready' and request.url.path != '/api/health':
+                return JSONResponse(status_code=409, content={'code': 'setup_required',
+                    'message': 'Please finish setup in Sweety.'})
+            return await call_next(request)
+
     codex = codex_service if codex_service is not None else CodexService()
 
     @app.exception_handler(CodexError)

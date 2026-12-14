@@ -56,6 +56,29 @@ class Repository:
             ).fetchone()
         return dict(row)
 
+    def setup_pending(self) -> bool:
+        with self.database.connect() as db:
+            return db.execute("SELECT 1 FROM app_metadata WHERE key='setup_pending'").fetchone() is not None
+
+    def set_setup_pending(self, pending: bool) -> None:
+        with self.database.connect() as db:
+            if pending:
+                db.execute("INSERT OR REPLACE INTO app_metadata VALUES ('setup_pending', '1')")
+            else:
+                db.execute("DELETE FROM app_metadata WHERE key='setup_pending'")
+
+    def save_verified_ai(self, settings: dict[str, str]) -> None:
+        """Commit the tested selection and completion together. Leave other settings intact."""
+        provider = settings['ai_provider']
+        with self.database.connect() as db:
+            if provider == 'codex':
+                db.execute("UPDATE settings SET ai_provider='codex' WHERE singleton=1")
+            else:
+                prefix = {'openai': 'openai', 'sweety': 'agnes'}[provider]
+                db.execute(f"UPDATE settings SET ai_provider=?, {prefix}_api_key=?, {prefix}_model=? WHERE singleton=1",
+                           (provider, settings[prefix+'_api_key'], settings[prefix+'_model']))
+            self.set_setup_pending(False)
+
     def get_or_create_installation_id(self) -> str:
         with self.database.connect() as connection:
             row = connection.execute(

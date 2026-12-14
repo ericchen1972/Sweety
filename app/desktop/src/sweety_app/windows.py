@@ -10,7 +10,8 @@ import threading
 import webbrowser
 
 from .bootstrap import start_services
-from .config import APP_VERSION, LOG_PATH, LOGO_PATH, MANAGEMENT_URL, PANEL_BACKGROUND_PATH, preferred_locale
+from .windows_setup import WindowsStartup
+from .config import APP_VERSION, LOGO_PATH, MANAGEMENT_URL, PANEL_BACKGROUND_PATH, preferred_locale
 from .diagnostics import log_event
 from .panel_text import ai_timeout_alert_copy, panel_ui_copy, status_text
 from .panel_updates import panel_update_copy, panel_update_downloads
@@ -176,6 +177,8 @@ def run_window(*, factory=start_services, on_ready=None, open_browser=True):
     import tkinter as tk
 
     root = tk.Tk()
+    startup = WindowsStartup(root, preferred_locale())
+    panel = None
     events = queue.Queue()
     services = None
     busy = True
@@ -203,10 +206,35 @@ def run_window(*, factory=start_services, on_ready=None, open_browser=True):
         if closing:
             return
         closing = True
-        panel.set_ready(False)
-        panel.set_status('正在結束…' if panel.locale == 'zh-TW' else 'Stopping…')
+        if panel is not None:
+            panel.set_ready(False)
+            panel.set_status('正在結束…' if panel.locale == 'zh-TW' else 'Stopping…')
         if not busy:
             threading.Thread(target=stop, daemon=True).start()
+
+    def advance_startup():
+        nonlocal panel, failure
+        flow = getattr(services, 'startup', None)
+        if flow is not None:
+            flow.poll()
+            if flow.page != 'ready':
+                startup.render(flow)
+                return
+        startup.close()
+        panel = WindowsPanel(root, toggle=toggle,
+            manage=lambda: webbrowser.open(MANAGEMENT_URL), quit=close)
+        panel.set_locale(services.locale)
+        panel.refresh(services.monitor.snapshot())
+        panel.set_ready(True)
+        if open_browser:
+            webbrowser.open(MANAGEMENT_URL)
+        if on_ready is not None:
+            try:
+                on_ready(services, root)
+            except Exception as exc:
+                failure = exc
+            finally:
+                close()
 
     def poll():
         nonlocal services, busy, failure
@@ -214,11 +242,15 @@ def run_window(*, factory=start_services, on_ready=None, open_browser=True):
             kind, value = events.get_nowait()
         except queue.Empty:
             if services is not None and not busy and not closing:
-                panel.refresh(services.monitor.snapshot())
-                panel.refresh_update(services.update_state.snapshot() if hasattr(services, 'update_state') else {})
+                if panel is None:
+                    advance_startup()
+                else:
+                    panel.refresh(services.monitor.snapshot())
+                    panel.refresh_update(services.update_state.snapshot() if hasattr(services, 'update_state') else {})
             root.after(100, poll)
             return
         if kind == 'stopped':
+            services = None
             root.destroy()
             return
         busy = False
@@ -232,7 +264,7 @@ def run_window(*, factory=start_services, on_ready=None, open_browser=True):
             return
         if kind == 'error':
             failure = value
-            panel.set_status(f'啟動失敗 / Startup failed: {value}\n日誌: {LOG_PATH}')
+            startup.show_failure()
             if closing or on_ready is not None:
                 root.destroy()
                 return
@@ -241,18 +273,7 @@ def run_window(*, factory=start_services, on_ready=None, open_browser=True):
             if closing:
                 threading.Thread(target=stop, daemon=True).start()
             else:
-                panel.set_locale(services.locale)
-                panel.refresh(services.monitor.snapshot())
-                panel.set_ready(True)
-                if open_browser:
-                    webbrowser.open(MANAGEMENT_URL)
-                if on_ready is not None:
-                    try:
-                        on_ready(services, root)
-                    except Exception as exc:
-                        failure = exc
-                    finally:
-                        close()
+                advance_startup()
         root.after(100, poll)
 
     def toggle():
@@ -273,8 +294,6 @@ def run_window(*, factory=start_services, on_ready=None, open_browser=True):
                 events.put(('changed', services))
         threading.Thread(target=change_monitor, name='SweetyToggle', daemon=True).start()
 
-    panel = WindowsPanel(root, toggle=toggle,
-        manage=lambda: webbrowser.open(MANAGEMENT_URL), quit=close)
     root.protocol('WM_DELETE_WINDOW', close)
     threading.Thread(target=start, name='SweetyStartup', daemon=True).start()
     root.after(100, poll)

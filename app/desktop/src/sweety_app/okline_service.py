@@ -143,6 +143,7 @@ class LineService:
 
 
     def restore(self):
+        """Run on the startup worker and return only after LINE has replied."""
         if not self.vault: return
         if self.owner!='local':
             self.disconnect(clear=False)
@@ -150,19 +151,19 @@ class LineService:
             from .okline_session import SessionVault
             self.vault=SessionVault(self.vault.directory,self.owner)
         generation=self.generation
-        def run():
-            api=None
-            try:
-                saved=self.vault.load()
-                if not saved: return
-                api=sdk_factory(self.vault,saved)
-                self._accept(api,generation)
-            except Exception as exc:
-                if api: api.close()
-                with self.guard:
-                    if generation==self.generation:
-                        self.state={'status':'error','error':'line_restore_failed: '+login_error_details(exc),'qr':'','pin':''}
-        threading.Thread(target=run,daemon=True,name='Sweety-LineRestore').start()
+        api=None
+        try:
+            saved=self.vault.load()
+            if not saved: return
+            api=sdk_factory(self.vault,saved)
+            self._accept(api,generation)
+        except Exception as exc:
+            if api: api.close()
+            with self.guard:
+                if generation==self.generation:
+                    self.api=None;self.store.activate('')
+                    self.state={'status':'error','error':'line_restore_failed: '+login_error_details(exc),'qr':'','pin':''}
+
 
     def disconnect(self,clear=True):
         with self.guard:

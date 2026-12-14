@@ -94,6 +94,11 @@ class PersonaClassification(BaseModel):
     allowed: bool
 
 
+class ConnectionCheck(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    ok: bool
+
+
 def build_messages(
     *,
     system_prompt_template: str,
@@ -158,6 +163,32 @@ class AiClient:
 
     def cancel(self):
         self.codex.cancel()
+
+    def test_connection(self, settings: dict[str, Any]) -> None:
+        """Test the selected inference path without sending any LINE data."""
+        if settings.get("ai_provider") == "codex":
+            if self.codex.test().get("ready") is not True:
+                raise CodexError("codex_invalid_result")
+            return
+        base_url, key, model = self._provider(settings)
+        if not model:
+            raise AiError("api_model_required")
+        try:
+            client = self.client_factory(api_key=key, base_url=base_url, timeout=20, max_retries=0)
+            completion = client.beta.chat.completions.parse(
+                model=model,
+                messages=[{"role": "user", "content": 'Connection test only. Return {"ok":true}.'}],
+                response_format=ConnectionCheck,
+            )
+            result = completion.choices[0].message.parsed
+            if not result or result.ok is not True:
+                raise AiError("api_invalid_result")
+        except RateLimitError as exc:
+            raise AiRateLimitError("api_rate_limited") from exc
+        except APITimeoutError as exc:
+            raise AiTimeoutError("api_timeout") from exc
+        except Exception as exc:
+            raise AiError("api_failed") from exc
 
     def _codex_result(self, messages, response_type):
         try:
