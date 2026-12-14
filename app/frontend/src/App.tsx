@@ -398,7 +398,7 @@ function SettingsPage({ state, setState, copy, onToast }: { state: AppState; set
               <span className="mb-2 block text-sm font-medium">{copy.apiKey}</span>
               <input type="password" autoComplete="off" className="form-input" value={form.openAiApiKey} onChange={(event) => setForm({ ...form, openAiApiKey: event.target.value })} />
             </label>
-            <ModelPicker provider="openai" apiKey={form.openAiApiKey} model={form.openAiModel}
+            <ModelPicker key="openai" provider="openai" model={form.openAiModel}
               copy={copy} onChange={value => setForm({ ...form, openAiModel: value })} />
           </div>
         ) : form.aiProvider === 'codex' ? (
@@ -408,7 +408,7 @@ function SettingsPage({ state, setState, copy, onToast }: { state: AppState; set
             <label className="block"><span className="mb-2 block text-sm font-medium">Agnes API Key</span>
               <input type="password" autoComplete="off" className="form-input" value={form.agnesApiKey ?? ""} onChange={event=>setForm({...form,agnesApiKey:event.target.value})} />
             </label>
-            <ModelPicker provider="sweety" apiKey={form.agnesApiKey ?? ""} model={form.agnesModel ?? "agnes-3.0-flash"}
+            <ModelPicker key="sweety" provider="sweety" model={form.agnesModel ?? "agnes-3.0-flash"}
               copy={copy} onChange={value => setForm({ ...form, agnesModel: value })} />
           </div>
         )}

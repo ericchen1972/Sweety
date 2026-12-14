@@ -51,11 +51,10 @@ describe("Sweety API client", () => {
   });
 });
 
-it('requests models with the selected provider and key in the POST body', async () => {
+it('requests the website model list without a key', async () => {
   const data = {status: 'live', models: ['agnes-3.0-flash']};
   const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify(data)));
-  await expect(createApiClient(fetcher).listModels('sweety', 'sample')).resolves.toEqual(data);
-  expect(fetcher).toHaveBeenCalledWith('/api/ai/models', expect.objectContaining({
-    method: 'POST', body: JSON.stringify({provider: 'sweety', apiKey: 'sample'}),
-  }));
+  await expect(createApiClient(fetcher).listModels('sweety')).resolves.toEqual(data);
+  expect(fetcher).toHaveBeenCalledWith('/api/ai/models?provider=sweety', expect.anything());
+  expect(fetcher.mock.calls[0][1]).not.toHaveProperty('body');
 });

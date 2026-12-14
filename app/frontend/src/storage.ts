@@ -11,7 +11,7 @@ export const defaultState: AppState = {
     agnesApiKey: "",
     agnesModel: "agnes-3.0-flash",
     openAiApiKey: "",
-    openAiModel: "gpt-5.5",
+    openAiModel: "gpt-6.3-astra",
     historyLimit: 6,
     checkIntervalSeconds: 10,
     replyDelayMinSeconds: 15,

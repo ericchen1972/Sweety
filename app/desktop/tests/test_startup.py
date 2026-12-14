@@ -230,7 +230,8 @@ def test_mac_setup_only_enables_next_after_login(setup):
 
 
 @pytest.mark.skipif(sys.platform != 'darwin', reason='macOS Cocoa')
-def test_native_provider_switch_preserves_drafts(setup):
+def test_native_provider_switch_preserves_drafts(setup, monkeypatch):
+    monkeypatch.setattr('sweety_app.model_choices.list_models', lambda *_: {'models': [], 'status': 'live'})
     from AppKit import NSApplication, NSSecureTextField
     from sweety_app.macos_setup import StartupWindow
     NSApplication.sharedApplication()
@@ -418,3 +419,18 @@ def test_api_probe_validates_the_wire_response_without_sending_private_data():
         with pytest.raises(AiError):
             ai.test_connection(settings)
         ai.test_connection(settings)
+
+
+@pytest.mark.parametrize('key,old,chosen', [('', 'gpt-5.5', 'gpt-6.3-astra'),
+    ('saved', 'gpt-5.5', 'gpt-5.5'), ('', 'manual-model', 'manual-model')])
+def test_unconfigured_old_default_only_changes_in_setup_draft(setup, key, old, chosen):
+    setup.repo.update_settings({'openai_model':old,'openai_api_key':key})
+    setup.ai.codex.executable = lambda: None
+    setup.start()
+    assert settle(setup) == 'line'
+    connect(setup.line)
+    setup.poll()
+    setup.advance()
+    assert settle(setup) == 'ai'
+    assert setup.inputs['openai'] == (key,chosen)
+    assert setup.repo.get_settings()['openai_model'] == old

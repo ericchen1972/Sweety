@@ -269,16 +269,14 @@ class StartupWindow(NSObject):
 
     @objc.python_method
     def _sync_models(self, refresh=False):
-        editor = self.key_input.currentEditor()
-        key = str(editor.string() if editor is not None else self.key_input.stringValue()).strip()
-        result = self.lookup.update(self.flow.provider, key, refresh=refresh)
+        result = self.lookup.update(self.flow.provider, refresh=refresh)
         if result is self.last_result:
             return
         self.last_result = result
         self.model_input.removeAllItems()
         self.model_input.addItemsWithObjectValues_(result['models'])
         self.model_hint.setStringValue_(self.copy_text[result['status']])
-        self.reload_button.setEnabled_(bool(key) and result['status'] != 'loading')
+        self.reload_button.setEnabled_(result['status'] != 'loading')
 
     def reloadModels_(self, sender):
         self._sync_models(refresh=True)

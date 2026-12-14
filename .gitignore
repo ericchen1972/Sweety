@@ -4,6 +4,7 @@
 .worktrees/
 
 config.json
+app/tools/credentials.json
 web/sftp-config.json
 web/mysql.php
 

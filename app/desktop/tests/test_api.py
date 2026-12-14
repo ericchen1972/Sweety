@@ -63,7 +63,7 @@ def test_health_and_empty_state(client):
     state = client.get("/api/state").json()
     assert state["version"] == 1
     assert state["monitoringEnabled"] is False
-    assert state["settings"]["openAiModel"] == "gpt-5.5"
+    assert state["settings"]["openAiModel"] == "gpt-6.3-astra"
     assert any(item["id"] == "cautious-accounting-assistant" for item in state["basePersonas"])
     assert state["targets"] == []
 

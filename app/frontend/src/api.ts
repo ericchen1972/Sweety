@@ -4,7 +4,7 @@ type Fetcher = typeof fetch;
 
 export interface ModelList {
   models: string[];
-  status: 'suggested' | 'live' | 'denied' | 'unavailable';
+  status: 'suggested' | 'live' | 'cached' | 'unavailable';
 }
 
 export interface UpdateStatus {
@@ -39,8 +39,8 @@ export function createApiClient(fetcher: Fetcher = globalThis.fetch.bind(globalT
   }
 
   return {
-    listModels: (provider: 'openai' | 'sweety', apiKey: string, signal?: AbortSignal) =>
-      request<ModelList>('/api/ai/models', {method: 'POST', body: JSON.stringify({provider, apiKey}), signal}),
+    listModels: (provider: 'openai' | 'sweety', signal?: AbortSignal) =>
+      request<ModelList>('/api/ai/models?provider=' + provider, {signal}),
     codexStatus: (refresh=false) => request<import('./CodexSettings').CodexStatus>(`/api/codex/status${refresh ? '?refresh=true' : ''}`),
     codexLogin: () => request<{authUrl: string}>('/api/codex/login', {method:'POST'}),
     codexTest: () => request<{ready: boolean; status: string}>('/api/codex/test', {method:'POST'}),

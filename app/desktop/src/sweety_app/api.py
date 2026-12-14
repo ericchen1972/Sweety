@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .database import Database
-from .model_choices import ENDPOINTS, list_models
+from .model_choices import PROVIDERS, list_models
 from .about import AboutContentError
 from .persona_safety import PersonaReviewUnavailable, PersonaSafetyError
 from .repositories import ConflictError, NotFoundError, Repository, RepositoryError
@@ -129,12 +129,11 @@ def create_app(
     async def handle_codex_error(_request: Request, exc: CodexError):
         return JSONResponse(status_code=503, content={'code': str(exc), 'message': str(exc)})
 
-    @app.post('/api/ai/models')
-    def model_choices(payload: dict):
-        provider, key = payload.get('provider'), payload.get('apiKey', '')
-        if not isinstance(provider, str) or provider not in ENDPOINTS or not isinstance(key, str):
+    @app.get('/api/ai/models')
+    def model_choices(provider: str):
+        if provider not in PROVIDERS:
             return JSONResponse(status_code=400, content={'code': 'invalid_model_source'})
-        return JSONResponse(content=list_models(provider, key), headers={'Cache-Control': 'no-store'})
+        return JSONResponse(content=list_models(provider), headers={'Cache-Control': 'no-store'})
 
     @app.get('/api/codex/status')
     def codex_status(refresh: bool = False):

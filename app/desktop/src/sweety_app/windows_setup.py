@@ -162,14 +162,13 @@ class WindowsStartup:
         self._label(self.card, c[message], 14, '#b02b32' if flow.error else '#485876', pad=12)
 
     def _sync_models(self, refresh=False):
-        key = self.key.get().strip()
-        result = self.lookup.update(self.flow.provider, key, refresh=refresh)
+        result = self.lookup.update(self.flow.provider, refresh=refresh)
         if self.last_result is result:
             return
         self.last_result = result
         self.model.configure(values=result['models'])
         self.model_hint.configure(text=self.c[result['status']])
-        self.reload_button.configure(state='normal' if key and result['status'] != 'loading' else 'disabled')
+        self.reload_button.configure(state='normal' if result['status'] != 'loading' else 'disabled')
 
     def _remember(self):
         if self.key is not None:

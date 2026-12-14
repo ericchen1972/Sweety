@@ -1,0 +1,12 @@
+[Unit]
+Description=Refresh the public Sweety chat model catalog
+After=network-online.target
+RequiresMountsFor=/volume1/sweety.tw /volume1/homes/Eric/.config/sweety-models
+
+[Service]
+Type=oneshot
+User=Eric
+UMask=0077
+NoNewPrivileges=true
+TimeoutStartSec=90
+ExecStart=/usr/bin/python3 -B /volume1/homes/Eric/.config/sweety-models/publish_model_catalog.py

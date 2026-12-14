@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .config import DEFAULT_OPENAI_MODEL
+
 
 class ApiModel(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
@@ -16,7 +18,7 @@ class SettingsPayload(ApiModel):
     agnes_api_key: str = Field(default="", alias="agnesApiKey")
     agnes_model: str = Field(default="agnes-3.0-flash", min_length=1, alias="agnesModel")
     openai_api_key: str = Field(default="", alias="openAiApiKey")
-    openai_model: str = Field(default="gpt-5.5", min_length=1, alias="openAiModel")
+    openai_model: str = Field(default=DEFAULT_OPENAI_MODEL, min_length=1, alias="openAiModel")
     check_interval_seconds: int = Field(ge=1, le=3600, alias="checkIntervalSeconds")
     reply_delay_min_seconds: int = Field(ge=0, le=3600, alias="replyDelayMinSeconds")
     reply_delay_max_seconds: int = Field(ge=0, le=3600, alias="replyDelayMaxSeconds")

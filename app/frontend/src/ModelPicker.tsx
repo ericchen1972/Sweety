@@ -5,36 +5,35 @@ import type {Copy} from './i18n';
 
 interface Props {
   provider: 'openai' | 'sweety';
-  apiKey: string;
   model: string;
   onChange: (value: string) => void;
   copy: Copy;
 }
 
-export function ModelPicker({provider, apiKey, model, onChange, copy}: Props) {
+export function ModelPicker({provider, model, onChange, copy}: Props) {
   const id = useId();
   const [manual, setManual] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [list, setList] = useState<ModelList | null>(null);
-  const key = apiKey.trim();
 
   useEffect(() => {
     setList(null);
     const controller = new AbortController();
-    const timer = setTimeout(async () => {
+    async function load() {
       try {
-        const data = await api.listModels(provider, key, controller.signal);
+        const data = await api.listModels(provider, controller.signal);
         if (!controller.signal.aborted) setList(data);
       } catch {
         if (!controller.signal.aborted) setList({status: 'unavailable', models: []});
       }
-    }, key ? 800 : 0);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [provider, key, refresh]);
+    }
+    void load();
+    return () => controller.abort();
+  }, [provider, refresh]);
 
   const options = list?.models ?? [];
   const hints = {
-    suggested: copy.modelSuggested, live: copy.modelLive, denied: copy.modelDenied,
+    suggested: copy.modelSuggested, live: copy.modelLive, cached: copy.modelCached,
     unavailable: copy.modelUnavailable, loading: copy.modelLoading,
   };
   return <div className="min-w-0">
@@ -54,7 +53,7 @@ export function ModelPicker({provider, apiKey, model, onChange, copy}: Props) {
           <option value="__manual__">{copy.modelManual}</option>
         </select>
         <button type="button" aria-label={copy.modelRefresh} title={copy.modelRefresh}
-          className="icon-button shrink-0 disabled:opacity-50" disabled={!key || !list}
+          className="icon-button shrink-0 disabled:opacity-50" disabled={!list}
           onClick={() => setRefresh(n => n + 1)}>
           <RefreshCw size={16} className={list ? '' : 'animate-spin'}/>
         </button>

@@ -8,6 +8,7 @@ from openai import APITimeoutError, OpenAI, RateLimitError
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .catalog import BASE_PERSONA_TEXT, REPLY_LANGUAGE_CONTRACT
+from .config import DEFAULT_OPENAI_MODEL
 from .diagnostics import log_event
 from .persona_safety import PersonaReviewUnavailable, PersonaSafetyGuard, contains_external_link
 from .repositories import Repository
@@ -332,7 +333,7 @@ class AiClient:
             result = (
                 OPENAI_BASE_URL,
                 str(settings.get("openai_api_key", "")).strip(),
-                str(settings.get("openai_model", "gpt-5.5")).strip(),
+                str(settings.get("openai_model", DEFAULT_OPENAI_MODEL)).strip(),
             )
         else:
             result = (AGNES_BASE_URL, str(settings.get("agnes_api_key", "")).strip(), str(settings.get("agnes_model", AGNES_MODEL)).strip())

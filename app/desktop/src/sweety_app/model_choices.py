@@ -1,86 +1,95 @@
-"""Provider model discovery for the setup dialogs and local dashboard."""
+"""Keyless discovery of the public Sweety model list for both desktop hosts."""
 from __future__ import annotations
 
+import json
+import os
 import queue
 import re
+import tempfile
 import threading
-import time
 
 import requests
 
-from .ai import AGNES_BASE_URL, AGNES_MODEL, OPENAI_BASE_URL
+from .config import CACHE_DIR, DEFAULT_OPENAI_MODEL
 
-
-ENDPOINTS = {'sweety': AGNES_BASE_URL, 'openai': OPENAI_BASE_URL}
+CATALOG_URL = 'https://sweety.tw/sweety-models.json'
+CACHE_FILE = CACHE_DIR / 'sweety-models.json'
+PROVIDERS = {'sweety': 'agnes', 'openai': 'openai'}
 SUGGESTIONS = {
-    'openai': ['gpt-5.5', 'gpt-5.4-mini', 'gpt-4.1-mini'],
-    'sweety': [AGNES_MODEL, 'agnes-3.0-pro', 'agnes-2.5-flash'],
+    'openai': [DEFAULT_OPENAI_MODEL, 'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-terra',
+               'gpt-6-luna', 'gpt-5.5', 'gpt-5.4-mini', 'gpt-4.1-mini'],
+    'sweety': ['agnes-3.0-flash', 'agnes-3.0-pro', 'agnes-2.5-flash', 'agnes-2.5-pro',
+               'agnes-2.5-pro-alpha', 'agnes-2.5-pro-beta', 'agnes-2.5-pro-theta'],
 }
 
 
-def _chat_candidate(provider, item):
-    if not isinstance(item, dict):
-        return False
-    name = item.get('id')
-    if not isinstance(name, str) or not re.fullmatch(r'[a-zA-Z0-9._:-]{1,180}', name):
-        return False
-    if provider == 'sweety':
-        types = item.get('supported_endpoint_types')
-        return bool(re.match(r'agnes-\d', name)) and (not types or 'openai' in types)
-    # The index does not certify Chat Completions or structured outputs.
-    # Keep general text families and omit specialist and Responses-only variants.
-    return (bool(re.match(r'(?:gpt-\d|o[134](?:-|$)|ft:gpt-\d)', name))
-            and not re.search(r'-(audio|realtime|tts|transcribe|codex|search|pro|deep-research|healthcare)(-|$)', name))
+def _parse(raw):
+    if len(raw) > 128 * 1024:
+        raise ValueError('oversize model catalog')
+    data = json.loads(raw)
+    if data['version'] != 1:
+        raise ValueError('unknown model catalog')
+    result = {}
+    for provider, public_name in PROVIDERS.items():
+        models = data['providers'][public_name]['models']
+        prefix = r'agnes-\d' if provider == 'sweety' else r'(?:gpt-\d|o\d)'
+        if not isinstance(models, list) or not 1 <= len(models) <= 512 or not all(
+            isinstance(name, str) and re.fullmatch(prefix + r'[a-z0-9.-]{0,95}', name)
+            for name in models
+        ):
+            raise ValueError('invalid model list')
+        result[provider] = list(dict.fromkeys(models))
+    return result
 
 
-def _suggestions(provider, status):
-    return {'models': SUGGESTIONS[provider], 'status': status}
-
-
-def list_models(provider: str, key: str) -> dict:
-    base = ENDPOINTS[provider]
-    key = key.strip()
-    if not key:
-        return _suggestions(provider, 'suggested')
+def _cache(raw):
+    CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(dir=CACHE_FILE.parent, prefix='models-')
     try:
-        response = requests.get(base + '/models', headers={'Authorization': 'Bearer ' + key},
-                                timeout=(3, 8), allow_redirects=False)
-        if response.status_code in (401, 403):
-            return _suggestions(provider, 'denied')
+        with os.fdopen(fd, 'wb') as output:
+            output.write(raw)
+        os.replace(name, CACHE_FILE)
+    finally:
+        try:
+            os.unlink(name)
+        except FileNotFoundError:
+            pass
+
+
+def list_models(provider: str) -> dict:
+    try:
+        response = requests.get(CATALOG_URL, timeout=(3, 6), allow_redirects=False)
         if response.status_code == 200:
-            data = response.json()
-            rows = data.get('data') if isinstance(data, dict) else None
-            if isinstance(rows, list):
-                ids = {row['id'] for row in rows if _chat_candidate(provider, row)}
-                if ids:
-                    # Prefer the common aliases to the long list of dated snapshots.
-                    preferred = [name for name in SUGGESTIONS[provider] if name in ids]
-                    others = sorted(ids.difference(preferred), key=lambda name: (
-                        bool(re.search(r'-20\d\d-\d\d-\d\d$', name)), name))
-                    return {'models': preferred + others, 'status': 'live'}
-    except (requests.RequestException, ValueError, TypeError):
+            models = _parse(response.content)
+            try:
+                _cache(response.content)
+            except OSError:
+                pass  # A read-only cache should not hide a valid website response.
+            return {'models': models[provider], 'status': 'live'}
+    except (requests.RequestException, KeyError, ValueError, TypeError, RecursionError):
         pass
-    return _suggestions(provider, 'unavailable')
+    try:
+        return {'models': _parse(CACHE_FILE.read_bytes())[provider], 'status': 'cached'}
+    except (OSError, KeyError, ValueError, TypeError, RecursionError):
+        return {'models': SUGGESTIONS[provider], 'status': 'suggested'}
 
 
 class ModelLookup:
-    """Poll from either native UI. Keep one lookup in flight and ignore stale replies."""
+    """Poll from the UI thread. A provider change supersedes any pending result."""
 
     def __init__(self):
         self._selection = None
         self._generation = 0
-        self._due = None
+        self._pending = False
         self._running = False
         self._results = queue.SimpleQueue()
 
-    def update(self, provider, key, *, refresh=False):
-        key = key.strip()
-        if refresh or self._selection != (provider, key):
-            self._selection = (provider, key)
+    def update(self, provider, *, refresh=False):
+        if refresh or self._selection != provider:
+            self._selection = provider
             self._generation += 1
-            self._current = _suggestions(provider, 'loading' if key else 'suggested')
-            self._due = time.monotonic() + (0 if refresh else .8) if key else None
-
+            self._pending = True
+            self._current = {'models': SUGGESTIONS[provider], 'status': 'loading'}
         if self._running:
             try:
                 generation, result = self._results.get_nowait()
@@ -89,13 +98,13 @@ class ModelLookup:
             self._running = False
             if generation == self._generation:
                 self._current = result
-        if self._due is not None and time.monotonic() >= self._due:
-            self._due = None
+        if self._pending:
+            self._pending = False
             self._running = True
             generation = self._generation
 
             def fetch():
-                self._results.put((generation, list_models(provider, key)))
+                self._results.put((generation, list_models(provider)))
 
             threading.Thread(target=fetch, name='SweetyModels', daemon=True).start()
         return self._current

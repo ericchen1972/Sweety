@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Iterator
 
 from .catalog import BASE_PERSONAS, DEFAULT_SYSTEM_PROMPT_TEMPLATE
+from .config import DEFAULT_OPENAI_MODEL
 
 
 CURRENT_SCHEMA_VERSION = 13
@@ -171,8 +172,8 @@ class Database:
                     singleton, ai_provider, openai_api_key, openai_model,
                     check_interval_seconds, reply_delay_min_seconds,
                     reply_delay_max_seconds
-                ) VALUES (1, 'sweety', '', 'gpt-5.5', 10, 15, 45)
-                """
+                ) VALUES (1, 'sweety', '', ?, 10, 15, 45)
+                """, (DEFAULT_OPENAI_MODEL,)
             )
             connection.execute(
                 """

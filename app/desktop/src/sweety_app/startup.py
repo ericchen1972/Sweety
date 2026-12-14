@@ -9,6 +9,7 @@ import webbrowser
 
 from .ai import AiRateLimitError, AiTimeoutError
 from .codex import CodexError
+from .config import DEFAULT_OPENAI_MODEL
 from .diagnostics import log_event
 
 
@@ -102,7 +103,11 @@ class StartupFlow:
         self.detected = bool(self.ai.codex.executable())
         values = self.repo.get_settings()
         for provider, prefix in API_FIELDS.items():
-            self.inputs.setdefault(provider, (values[prefix+'_api_key'], values[prefix+'_model']))
+            key, model = values[prefix+'_api_key'], values[prefix+'_model']
+            # Only replace the old unconfigured placeholder in the draft.
+            if provider == 'openai' and not key.strip() and model == 'gpt-5.5':
+                model = DEFAULT_OPENAI_MODEL
+            self.inputs.setdefault(provider, (key, model))
         if not self.provider or (self.provider == 'codex' and not self.detected):
             preferred = values['ai_provider']
             if preferred not in API_FIELDS or not self.inputs[preferred][0]:

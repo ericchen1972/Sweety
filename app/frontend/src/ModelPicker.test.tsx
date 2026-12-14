@@ -4,10 +4,10 @@ import {ModelPicker} from './ModelPicker';
 import {getCopy} from './i18n';
 
 it('retains a custom model while loading and keeps the API key out of the picker', () => {
-  const html = renderToStaticMarkup(<ModelPicker provider="openai" apiKey="private-value" model="custom-id"
+  const html = renderToStaticMarkup(<ModelPicker provider="openai" model="custom-id"
     onChange={()=>{}} copy={getCopy('zh-TW')}/>);
   expect(html).toContain('<select');
   expect(html).toContain('custom-id');
   expect(html).toContain('手動輸入');
-  expect(html).not.toContain('private-value');
+  expect(html).not.toContain('type="password"');
 });

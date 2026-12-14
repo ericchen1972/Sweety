@@ -37,7 +37,7 @@ def test_default_settings_are_created(repo):
         "agnes_model": "agnes-3.0-flash",
         "history_limit": 6,
         "openai_api_key": "",
-        "openai_model": "gpt-5.5",
+        "openai_model": "gpt-6.3-astra",
         "check_interval_seconds": 10,
         "reply_delay_min_seconds": 15,
         "reply_delay_max_seconds": 45,
